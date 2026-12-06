@@ -3,15 +3,6 @@ import type { CSSProperties } from "react";
 // single accent for sparklines and values (matches --primary in CSS)
 export const ACCENT = "#6d8db3";
 
-export const COLORS = {
-  cpu: ACCENT,
-  mem: ACCENT,
-  net: ACCENT,
-  disk: ACCENT,
-  gpu: ACCENT,
-  batt: ACCENT,
-};
-
 export function fmtBytes(b: number, suffix = ""): string {
   if (b < 1024) return `${b.toFixed(0)} B${suffix}`;
   const units = ["KB", "MB", "GB", "TB"];

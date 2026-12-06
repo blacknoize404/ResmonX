@@ -1,6 +1,6 @@
 import { MetricCard } from "./MetricCard";
 import { Sparkline } from "./Sparkline";
-import { COLORS, fmtBytes } from "@/lib/format";
+import { fmtBytes } from "@/lib/format";
 import { useI18n, type MsgKey } from "@/lib/i18n";
 import type { BatterySnapshot, History, Snapshot } from "@/lib/types";
 
@@ -17,9 +17,8 @@ export function CpuCard({ s, history }: { s: Snapshot; history: History }) {
         ghz: (s.cpu.freq_mhz / 1000).toFixed(2),
         cores: s.cpu.cores,
       })}
-      accent={COLORS.cpu}
     >
-      <Sparkline values={history.cpu} max={100} color={COLORS.cpu} />
+      <Sparkline values={history.cpu} max={100} />
     </MetricCard>
   );
 }
@@ -34,9 +33,8 @@ export function MemCard({ s, history }: { s: Snapshot; history: History }) {
         pct: ((s.memory.used / s.memory.total) * 100).toFixed(1),
         swap: fmtBytes(s.memory.swap_used),
       })}
-      accent={COLORS.mem}
     >
-      <Sparkline values={history.mem} max={100} color={COLORS.mem} />
+      <Sparkline values={history.mem} max={100} />
     </MetricCard>
   );
 }
@@ -45,14 +43,15 @@ export function NetCard({ s, history }: { s: Snapshot; history: History }) {
   const { t } = useI18n();
   const rx = s.nics.reduce((a, n) => a + n.rx_bps, 0);
   const tx = s.nics.reduce((a, n) => a + n.tx_bps, 0);
+  // the value shows both directions, so the trace plots both too
+  const total = history.rx.map((v, i) => v + (history.tx[i] ?? 0));
   return (
     <MetricCard
       title={t("tab.network")}
       value={`↓ ${fmtBytes(rx, "/s")} · ↑ ${fmtBytes(tx, "/s")}`}
       detail={t("card.net.detail", { n: s.connections.length })}
-      accent={COLORS.net}
     >
-      <Sparkline values={history.rx} max={Math.max(...history.rx, 1024 * 128)} color={COLORS.net} />
+      <Sparkline values={total} max={Math.max(...total, 1024 * 128)} />
     </MetricCard>
   );
 }
@@ -61,18 +60,14 @@ export function DiskCard({ s, history }: { s: Snapshot; history: History }) {
   const { t } = useI18n();
   const read = s.processes.reduce((a, p) => a + p.read_bps, 0);
   const write = s.processes.reduce((a, p) => a + p.write_bps, 0);
+  const total = history.read.map((v, i) => v + (history.write[i] ?? 0));
   return (
     <MetricCard
       title={t("tab.disk")}
       value={`R ${fmtBytes(read, "/s")} · W ${fmtBytes(write, "/s")}`}
       detail={t("card.disk.detail")}
-      accent={COLORS.disk}
     >
-      <Sparkline
-        values={history.write}
-        max={Math.max(...history.write, 1024 * 512)}
-        color={COLORS.disk}
-      />
+      <Sparkline values={total} max={Math.max(...total, 1024 * 512)} />
     </MetricCard>
   );
 }
@@ -95,9 +90,8 @@ export function BatteryCard({ s, history }: { s: Snapshot; history: History }) {
       title={t("tab.battery")}
       value={`${b.percent.toFixed(0)}%`}
       detail={b.rate_mw !== 0 ? `${state} · ${(Math.abs(b.rate_mw) / 1000).toFixed(1)} W` : state}
-      accent={COLORS.batt}
     >
-      <Sparkline values={history.batt} max={100} color={COLORS.batt} />
+      <Sparkline values={history.batt} max={100} />
     </MetricCard>
   );
 }
@@ -111,9 +105,8 @@ export function GpuCard({ s, history }: { s: Snapshot; history: History }) {
       title={t("tab.gpu")}
       value={`${g.utilization}% · ${g.clock_core} MHz`}
       detail={`${g.name} · ${fmtBytes(g.mem_used)} VRAM · ${g.temp}°C · ${g.power_w.toFixed(1)} W · ${g.pstate}`}
-      accent={COLORS.gpu}
     >
-      <Sparkline values={history.gpu} max={100} color={COLORS.gpu} />
+      <Sparkline values={history.gpu} max={100} />
     </MetricCard>
   );
 }

@@ -3,7 +3,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { MetricCard } from "@/components/cards/MetricCard";
 import { Sparkline } from "@/components/cards/Sparkline";
 import { DataTable } from "@/components/tables/DataTable";
-import { COLORS, fmtBytes, heat } from "@/lib/format";
+import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
 import type { GpuProcess } from "@/lib/types";
@@ -34,7 +34,7 @@ export function Gpu({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           {g ? (
             <>
@@ -42,33 +42,28 @@ export function Gpu({ snapshot: s, history }: ViewProps) {
                 title={t("col.usage")}
                 value={`${g.utilization}%`}
                 detail={g.name}
-                accent={COLORS.gpu}
               >
-                <Sparkline values={history.gpu} max={100} color={COLORS.gpu} />
+                <Sparkline values={history.gpu} max={100} />
               </MetricCard>
               <MetricCard
                 title={t("card.clockCore")}
                 value={`${g.clock_core} MHz`}
                 detail={t("card.clockCore.detail", { v: g.clock_core_max, p: g.pstate })}
-                accent={COLORS.gpu}
               />
               <MetricCard
                 title={t("card.clockMem")}
                 value={`${g.clock_mem} MHz`}
                 detail={t("card.clockMem.detail", { v: g.clock_mem_max })}
-                accent={COLORS.gpu}
               />
               <MetricCard
                 title="VRAM"
                 value={`${fmtBytes(g.mem_used)} / ${fmtBytes(g.mem_total)}`}
                 detail=""
-                accent={COLORS.gpu}
               />
               <MetricCard
                 title={t("card.temp")}
                 value={`${g.temp}°C`}
                 detail={`${g.power_w.toFixed(1)} W`}
-                accent={COLORS.gpu}
               />
             </>
           ) : (

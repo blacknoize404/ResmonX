@@ -7,7 +7,7 @@ import { Sparkline } from "@/components/cards/Sparkline";
 import { DataTable } from "@/components/tables/DataTable";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { Button } from "@/components/ui/button";
-import { COLORS, fmtBytes, heat } from "@/lib/format";
+import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { connFilter, nameOrPid } from "@/lib/filters";
 import { removeFirewallRule } from "@/lib/tauri";
@@ -155,22 +155,20 @@ export function Network({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <NetCard s={s} history={history} />
           <MetricCard
             title={t("card.upload")}
             value={fmtBytes(tx, "/s")}
             detail={t("card.upload.detail", { n: activeNics })}
-            accent={COLORS.net}
           >
-            <Sparkline values={history.tx} max={Math.max(...history.tx, 1024 * 128)} color={COLORS.net} />
+            <Sparkline values={history.tx} max={Math.max(...history.tx, 1024 * 128)} />
           </MetricCard>
           <MetricCard
             title={t("sub.connections")}
             value={`${s.connections.length}`}
             detail={t("card.conns.detail")}
-            accent={COLORS.net}
           />
         </div>
       </aside>
@@ -183,7 +181,6 @@ export function Network({ snapshot: s, history }: ViewProps) {
               title={n.name}
               value={`↓ ${fmtBytes(n.rx_bps, "/s")}`}
               detail={`↑ ${fmtBytes(n.tx_bps, "/s")}`}
-              accent={COLORS.net}
             />
           ))}
         </div>

@@ -95,6 +95,22 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* custom controls (nav, subtabs, sort headers) get a visible keyboard focus */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+    }
+  }
+
   /* Tailwind v4 no longer sets a pointer cursor on buttons; restore it. */
   button:not(:disabled),
   [role="button"]:not([aria-disabled="true"]) {
@@ -223,8 +239,14 @@
     user-select: none;
     white-space: nowrap;
   }
-  .rx-table thead th.sortable {
-    cursor: pointer;
+  .sort-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: inherit;
+    white-space: nowrap;
   }
   .rx-table thead th.sortable:hover {
     color: var(--foreground);
@@ -580,13 +602,19 @@
     color: var(--foreground);
     font-size: 12px;
   }
-  .stat::before {
-    content: "";
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--primary);
-    flex-shrink: 0;
+  .stat-label {
+    color: var(--muted-foreground);
+  }
+  /* severity as text color: normal load stays quiet, only warn/crit stand out */
+  .sev-text {
+    background: none;
+    font-weight: 600;
+  }
+  .sev-text.sev-warn {
+    color: var(--warn);
+  }
+  .sev-text.sev-crit {
+    color: var(--crit);
   }
   .content {
     flex: 1;

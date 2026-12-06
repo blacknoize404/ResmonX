@@ -84,11 +84,26 @@ export function DataTable<T>({
                     <th
                       key={header.id}
                       className={cn(canSort && "sortable")}
-                      onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
+                      aria-sort={
+                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
+                      }
                     >
-                      {flexRender(header.column.columnDef.header, header.getContext())}
-                      {sorted && (
-                        <span className="sort-ind">{sorted === "asc" ? " ▲" : " ▼"}</span>
+                      {canSort ? (
+                        // a real button so sorting works from the keyboard
+                        <button
+                          type="button"
+                          className="sort-btn"
+                          onClick={header.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          {sorted && (
+                            <span className="sort-ind" aria-hidden="true">
+                              {sorted === "asc" ? " ▲" : " ▼"}
+                            </span>
+                          )}
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
                       )}
                     </th>
                   );

@@ -7,7 +7,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { UsageBar } from "@/components/tables/UsageBar";
 import { ProcIcon } from "@/components/tables/ProcIcon";
 import { Subtabs } from "@/components/layout/Subtabs";
-import { COLORS, fmtBytes, heat } from "@/lib/format";
+import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
 import type { DiskSnapshot, FileActivitySnapshot, ProcessSnapshot } from "@/lib/types";
@@ -182,43 +182,38 @@ export function Disk({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <DiskCard s={s} history={history} />
           <MetricCard
             title={t("card.readTotal")}
             value={fmtBytes(read, "/s")}
             detail=""
-            accent={COLORS.disk}
           >
             <Sparkline
               values={history.read}
               max={Math.max(...history.read, 1024 * 512)}
-              color={COLORS.disk}
             />
           </MetricCard>
           <MetricCard
             title={t("card.writeTotal")}
             value={fmtBytes(write, "/s")}
             detail=""
-            accent={COLORS.disk}
           >
             <Sparkline
               values={history.write}
               max={Math.max(...history.write, 1024 * 512)}
-              color={COLORS.disk}
             />
           </MetricCard>
           <MetricCard
             title={t("card.busiest.title")}
             value={`${busiest.toFixed(0)}%`}
             detail={t("card.busiest.detail", { n: s.disks.length })}
-            accent={COLORS.disk}
           />
         </div>
       </aside>
       <div className="split-main">
-        <h2 className="section-title first">{t("sec.detail")}</h2>
+        <h2 className="sr-only">{t("sec.detail")}</h2>
         <Subtabs
           tabs={[
             { id: "storage", label: t("sub.storage") },

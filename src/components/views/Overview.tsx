@@ -114,7 +114,7 @@ export function Overview({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <CpuCard s={s} history={history} />
           <MemCard s={s} history={history} />
@@ -125,7 +125,7 @@ export function Overview({ snapshot: s, history }: ViewProps) {
         </div>
       </aside>
       <div className="split-main">
-        <h2 className="section-title first">{t("sec.detail")}</h2>
+        <h2 className="sr-only">{t("sec.detail")}</h2>
         <Subtabs
           tabs={[
             { id: "proc", label: t("sub.processes") },

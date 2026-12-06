@@ -5,7 +5,7 @@ import { MetricCard } from "@/components/cards/MetricCard";
 import { Donut } from "@/components/cards/Donut";
 import { DataTable } from "@/components/tables/DataTable";
 import { ProcIcon } from "@/components/tables/ProcIcon";
-import { COLORS, fmtBytes, heat } from "@/lib/format";
+import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
 import type { ProcessSnapshot } from "@/lib/types";
@@ -66,14 +66,13 @@ export function Memory({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <MemCard s={s} history={history} />
           <MetricCard
             title={t("card.standby.title")}
             value={fmtBytes(standby)}
             detail={t("card.standby.detail", { v: fmtBytes(modified) })}
-            accent={COLORS.mem}
           />
         </div>
         <Donut

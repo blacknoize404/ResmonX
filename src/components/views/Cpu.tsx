@@ -7,7 +7,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { ProcIcon } from "@/components/tables/ProcIcon";
 import { ServiceBadge } from "@/components/tables/ServiceBadge";
 import { Subtabs } from "@/components/layout/Subtabs";
-import { COLORS, heat } from "@/lib/format";
+import { heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid, svcFilter } from "@/lib/filters";
 import type { ProcessSnapshot, ServiceSnapshot } from "@/lib/types";
@@ -83,20 +83,18 @@ export function Cpu({ snapshot: s, history }: ViewProps) {
   return (
     <div className="split">
       <aside className="split-aside">
-        <h2 className="section-title first">{t("sec.summary")}</h2>
+        <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <CpuCard s={s} history={history} />
           <MetricCard
             title={t("card.freq.title")}
             value={`${(s.cpu.freq_mhz / 1000).toFixed(2)} GHz`}
             detail={t("card.freq.detail", { ghz: (s.cpu.base_mhz / 1000).toFixed(2) })}
-            accent={COLORS.cpu}
           />
           <MetricCard
             title={t("tab.processes")}
             value={`${s.processes.length}`}
             detail={t("card.procs.detail", { threads: totalThreads, cores: s.cpu.cores })}
-            accent={COLORS.cpu}
           />
         </div>
       </aside>
