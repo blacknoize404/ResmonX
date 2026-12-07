@@ -2,22 +2,33 @@
 
 A modern resource monitor for Windows — a lightweight alternative to Resource Monitor (`resmon`) and Task Manager, built with Tauri and Rust.
 
-ResmonX polls the system about twice per second and renders live CPU, memory, disk, network, GPU and battery metrics with rolling-history sparklines, severity-colored readings, and sortable per-process and per-service tables.
+ResmonX polls the system every 1.5 s (adjustable in Options) and renders live CPU, memory, disk, network, GPU and battery metrics with rolling-history sparklines, severity-colored readings, and sortable per-process and per-service tables.
 
 **Website:** https://zierchz.github.io/ResmonX/ — [download the latest installer](https://github.com/Zierchz/ResmonX/releases/latest/download/ResmonX-Setup.exe) (Windows 10/11).
 
 ## Features
 
-Eight tabs, each backed by a single snapshot pulled from the Rust backend. Every section uses a two-column layout: sticky summary cards on the left, detailed tables and grids on the right.
+Nine sections plus Options, each backed by a single snapshot pulled from the Rust backend. Most sections use a two-column layout: sticky summary cards on the left, detailed tables and grids on the right.
 
 - **Overview** — Summary cards for every resource plus a Task Manager–style process list (CPU, RAM, disk, network, threads) and a service list.
-- **CPU** — Global usage and *effective* frequency (measured via PDH, not just the base clock), a per-logical-core bar grid colored by load, top processes by CPU, and the Windows service list with state badges.
+- **CPU** — Global usage and *effective* frequency (measured via PDH, not just the base clock), the logical cores as load-colored bars or as mini history graphs, top processes by CPU, and the Windows service list with state badges.
 - **Memory** — Physical composition bar (in use / modified / standby / free), committed charge vs. limit, cache, hard faults/sec, and processes by working set / virtual size.
-- **Disk** — Aggregate read/write throughput, per-logical-drive storage (% active time, queue length, free/total, usage), per-file activity (ETW), and top processes by disk I/O.
-- **Network** — Summary throughput and connections, per-interface RX/TX, per-process network activity (ETW, listing every process so rows don't come and go between refreshes), active TCP connections, listening ports, and the active block rules.
-- **Processes** — Sortable, filterable table of every process: threads, CPU %, RAM, virtual size, disk read/write per second. Right-click for actions (see below).
-- **GPU** — Core/memory clocks, VRAM, temperature, power draw, performance state (P-state) and the processes using the GPU. *(NVIDIA only, via NVML.)*
+- **Disk** — Aggregate read/write throughput and four subtabs:
+  - **Storage** — one block per physical disk with its model, type (NVMe SSD / SSD / HDD), bus and size; activity and transfer graphs; and the partitions that belong to it (EFI, Microsoft reserved, recovery, data), drawn as a proportional strip and listed with drive letter, file system, size and free space. USB drives and SD cards get an **Eject** button (safe removal, like the Windows tray icon).
+  - **In use** — every open file and the app holding it. **Release file** closes just that handle inside the app; **Close app** ends it. Use it when Windows refuses to delete or move a file.
+  - **By file** — per-file read/write activity (ETW).
+  - **Processes** — top processes by disk I/O.
+- **Network** — Summary throughput and connections, per-interface RX/TX, per-process network activity (ETW, listing every process so rows don't come and go between refreshes), active TCP connections, listening ports, and the active block rules. Process rows show the app's icon.
+- **Processes** — Sortable, filterable table of every process: threads, CPU %, RAM, virtual size, disk read/write per second. Right-click for actions (see below). See [Process list and tree](#process-list-and-tree).
+- **GPU** — Every adapter, integrated graphics included: usage by engine, dedicated and shared memory, and the processes using it, for any vendor. On NVIDIA cards it adds core/memory clocks, temperature, power draw and performance state (P-state).
 - **Battery** — Charge level and state, power draw with a sparkline, estimated time remaining, health (full-charge vs. design capacity), capacity, voltage and Windows battery saver. *(Desktops without a battery show a notice.)*
+- **System** — A hardware spec sheet: computer and motherboard model, BIOS, Windows version and uptime; processor (socket, cores, base clock, caches); memory slots and every RAM module (size, type, speed, manufacturer, part number); graphics adapters with driver version; disks; and network adapters. **Copy specs** puts it all on the clipboard as plain text.
+
+### Process list and tree
+
+The process tables in Overview and Processes switch between a flat **list** and a **tree** where each process hangs under the one that started it. In the tree, a parent row shows the **total of its branch** (RAM, CPU, disk, threads…), with a badge counting how many processes it adds up, so a browser's twenty helper processes read as one number.
+
+Sorting by name splits the table into **Apps** and **Background processes**, as Task Manager does. A process counts as an app when it owns a visible window (the same rules as Alt+Tab), along with helper processes of the same executable below it; app rows carry a small window mark in every sort order. The split can be turned off in Options.
 
 ### Process context menu
 
@@ -40,11 +51,24 @@ Bandwidth limiting is out of scope — throttling packets requires a kernel-mode
 - **Performance alerts** — a native Windows notification fires when CPU, RAM or disk stays above its threshold for ~15 s, naming the top consuming process. Thresholds are configurable per metric and alerts also work from the tray.
 - **In-app updater** — checks for new releases and installs signed updates in place, preserving pins and settings.
 - **Start with Windows** — optional autostart; when launched at sign-in, ResmonX starts minimized in the tray.
+- **Options** — one section for every preference: language, start with Windows, the section shown at launch, refresh interval, table heatmap, core view, list or tree, the Apps / Background split and alert thresholds.
 - **Bilingual UI** — Spanish and English; follows the system language unless you pick one.
+
+### Command line
+
+ResmonX runs as a single instance: launching it again brings the open window forward instead of starting a second copy (and a second UAC prompt). Options can be combined, and a later launch passes them on to the running instance:
+
+| Option | Effect |
+|---|---|
+| `--tab <section>` | Open on a section: `overview`, `cpu`, `memory`, `disk`, `network`, `processes`, `gpu`, `battery`, `hardware` or `options` |
+| `--tray` | Start in the tray without showing the window (on a later launch: leave the window as it is) |
+| `--minimized` | Show the window minimized on the taskbar |
+
+For example, `resmonx.exe --tab processes` opens the process list, or switches the open window to it.
 
 ### Elevation (UAC prompt)
 
-The window itself runs unelevated; at startup ResmonX asks for elevation (UAC) to spawn a helper copy of the executable that does the monitoring and serves it over a named pipe. ETW-backed data — **per-process network traffic** and **per-file disk activity** — only appears with the elevated helper. If you decline the prompt, those two sections show a notice and the rest of the app works normally. Suspending or ending protected system processes needs elevation too, as does everything under [Network control](#network-control): closing a connection and adding block rules both go through the elevated helper.
+The window itself runs unelevated; at startup ResmonX asks for elevation (UAC) to spawn a helper copy of the executable that does the monitoring and serves it over a named pipe. ETW-backed data — **per-process network traffic** and **per-file disk activity** — only appears with the elevated helper. If you decline the prompt, those two sections show a notice and the rest of the app works normally. Without it, **In use** only lists the files of your own processes. Suspending or ending protected system processes needs elevation too, as does everything under [Network control](#network-control): closing a connection and adding block rules both go through the elevated helper.
 
 ## Tech stack
 
@@ -52,14 +76,14 @@ The window itself runs unelevated; at startup ResmonX asks for elevation (UAC) t
 - **Backend (Rust):**
   - [`sysinfo`](https://crates.io/crates/sysinfo) — CPU, memory, processes, per-interface network, disks.
   - [`netstat2`](https://crates.io/crates/netstat2) — TCP/UDP connection table.
-  - [`nvml-wrapper`](https://crates.io/crates/nvml-wrapper) — NVIDIA GPU metrics.
+  - [`nvml-wrapper`](https://crates.io/crates/nvml-wrapper) — NVIDIA-only GPU extras (clocks, temperature, power).
   - [`ferrisetw`](https://crates.io/crates/ferrisetw) — ETW session for per-process network and per-file disk I/O.
-  - [`windows`](https://crates.io/crates/windows) — PDH counters (CPU frequency, memory & per-disk counters), Windows services (SCM), process/thread control, Toolhelp snapshots, battery IOCTLs, named pipes, the Windows Filtering Platform (block rules) and IP Helper (closing TCP connections).
+  - [`windows`](https://crates.io/crates/windows) — PDH counters (CPU frequency, memory, per-volume and per-physical-disk counters, GPU engines and memory), DXGI (graphics adapters), Windows services (SCM), process/thread control, Toolhelp snapshots, the system handle table (open files), battery and storage IOCTLs (disk models, partition tables), SMBIOS (board, BIOS, RAM modules), Plug and Play (drive eject), window enumeration (apps vs. background), named pipes, the Windows Filtering Platform (block rules) and IP Helper (closing TCP connections).
 - **Frontend:** [React](https://react.dev) + [Vite](https://vitejs.dev), [Tailwind CSS](https://tailwindcss.com) v4, [shadcn/ui](https://ui.shadcn.com) (Radix primitives) and [TanStack Table](https://tanstack.com/table). Charts (sparklines, donut) are hand-rendered inline SVG. Uses the Tauri opener, clipboard-manager, updater, process, notification and autostart plugins.
 
 ## How it works
 
-The backend exposes one polling command, `get_snapshot`, which refreshes every subsystem and returns a single JSON `Snapshot`. The frontend calls it every 1.5 s, appends each metric to a 120-sample ring buffer for the sparklines, and re-renders the active tab. Actions are separate commands (`kill_process`, `kill_process_tree`, `suspend_process`, `resume_process`, `close_connection`, `block_process_net`, `block_remote_ip`, `remove_firewall_rule`).
+The backend exposes one polling command, `get_snapshot`, which refreshes every subsystem and returns a single JSON `Snapshot`. The frontend calls it every 1.5 s by default (the interval is set in Options), appends each metric to a 120-sample ring buffer for the sparklines, and re-renders the active tab. Actions and on-demand reads are separate commands (`kill_process`, `kill_process_tree`, `suspend_process`, `resume_process`, `close_connection`, `block_process_net`, `block_remote_ip`, `remove_firewall_rule`, `eject_drive`, `list_open_files`, `close_file_handle`, `get_hardware_info`). The hardware inventory needs no elevation, so it is read once in the window process; disk models and partition tables in the snapshot are re-read only when a drive is plugged in or removed.
 
 Monitoring runs in an elevated helper process (the same executable with `--helper`, spawned via UAC at startup) that serves snapshots to the unelevated window over a named pipe; when the app is already elevated, or the prompt is declined, monitoring runs in-process instead.
 
@@ -90,8 +114,12 @@ resmonx/
     │   └── monitor/
     │       ├── mod.rs        # snapshot aggregation, get_snapshot
     │       ├── cpufreq.rs    # effective CPU frequency (PDH)
-    │       ├── pdh.rs        # memory & per-disk PDH counters
-    │       ├── gpu.rs        # NVIDIA GPU (NVML)
+    │       ├── pdh.rs        # memory, per-volume & per-physical-disk PDH counters
+    │       ├── gpu.rs        # every GPU: DXGI + PDH, NVML extras on NVIDIA
+    │       ├── hardware.rs   # System section inventory, partition tables
+    │       ├── eject.rs      # safe removal of USB / SD drives
+    │       ├── handles.rs    # open files per process, closing a handle
+    │       ├── appwin.rs     # which processes own an app window
     │       ├── battery.rs    # battery status (IOCTLs)
     │       ├── net.rs        # TCP/UDP connections (netstat2)
     │       ├── services.rs   # Windows services (SCM)
@@ -132,9 +160,10 @@ Produces a standalone `resmonx.exe` plus MSI and NSIS installers under `src-taur
 
 ## Roadmap / Limitations
 
-- GPU metrics are **NVIDIA only** (NVML); AMD/Intel are not yet supported.
+- GPU clocks, temperature, power and P-state are **NVIDIA only** (NVML); other adapters show usage and memory.
+- Windows on another **virtual desktop** don't count toward the Apps group while you're on a different desktop: Windows hides them the same way it hides suspended apps.
 - ETW features (per-process network, per-file disk) require running **as administrator**.
 - **No bandwidth limiting.** Rate limiting means holding packets back, which only a kernel-mode driver can do; ResmonX blocks or allows, it does not throttle.
 - Closing a single connection is **IPv4-only** — Windows ships no public IPv6 counterpart to `SetTcpEntry`. Block rules do cover IPv6.
 - Block rules **do not survive a restart** of the app, by design.
-- Not yet implemented from resmon's feature set: TCP latency / packet loss per connection, associated handles and modules.
+- Not yet implemented from resmon's feature set: TCP latency / packet loss per connection, and loaded modules per process (open files are covered by **In use**).

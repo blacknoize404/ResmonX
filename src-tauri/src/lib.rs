@@ -6,7 +6,8 @@ use commands::Backend;
 use monitor::MonitorState;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use std::sync::Mutex;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 
 // Tray menu item handles: autostart sync + retitling on language change.
@@ -31,6 +32,81 @@ struct UiLabels {
 fn arg_value(args: &[String], key: &str) -> Option<String> {
     let i = args.iter().position(|a| a == key)?;
     args.get(i + 1).cloned()
+}
+
+// Sections a launch can open with --tab (TabId in src/lib/tabs.ts).
+const TABS: [&str; 10] = [
+    "overview", "cpu", "memory", "disk", "network", "processes", "gpu", "battery", "hardware",
+    "options",
+];
+
+/// What the command line asks for, on a first launch or forwarded by a second one:
+/// `--tab <section>`, `--tray` (stay in the tray; `--autostart` implies it) and
+/// `--minimized`. With none of them the window is shown and focused.
+#[derive(Default)]
+struct LaunchArgs {
+    tab: Option<String>,
+    tray: bool,
+    minimized: bool,
+}
+
+fn parse_launch(args: &[String]) -> LaunchArgs {
+    LaunchArgs {
+        tab: arg_value(args, "--tab")
+            .map(|t| t.to_ascii_lowercase())
+            .filter(|t| TABS.contains(&t.as_str())),
+        tray: args.iter().any(|a| a == "--tray" || a == "--autostart"),
+        minimized: args.iter().any(|a| a == "--minimized"),
+    }
+}
+
+// Tab asked for on the first launch, parked before any window exists. The page
+// collects it once it mounts: it can mount while setup still waits on the UAC
+// prompt (the prompt pumps messages), so an event or a value set in setup
+// could arrive too late or too early.
+struct PendingTab(Mutex<Option<String>>);
+
+#[tauri::command]
+fn take_launch_tab(pending: State<PendingTab>) -> Option<String> {
+    pending.0.lock().unwrap().take()
+}
+
+/// Show the main window the way `launch` asks; `first` is the app's own launch,
+/// otherwise a second launch forwarded by the single-instance plugin.
+fn apply_launch(app: &AppHandle, launch: &LaunchArgs, first: bool) {
+    // the first launch's tab is already parked in PendingTab
+    if let (Some(tab), false) = (&launch.tab, first) {
+        let _ = app.emit("switch-tab", tab);
+    }
+    let Some(win) = app.get_webview_window("main") else { return };
+    if launch.tray {
+        return; // first launch: stays hidden; later: leave the window as it is
+    }
+    let _ = win.show();
+    if launch.minimized {
+        let _ = win.minimize();
+    } else {
+        let _ = win.unminimize();
+        let _ = win.set_focus();
+    }
+}
+
+// If already elevated (e.g. dev in an admin terminal), monitor in-process.
+// Otherwise spawn the elevated helper and talk over the pipe; if the user
+// cancels the UAC prompt or it can't connect, fall back to local unelevated
+// (everything but ETW).
+fn start_backend() -> Backend {
+    if ipc::is_elevated() {
+        return Backend::Local(MonitorState::new());
+    }
+    let pipe = ipc::gen_pipe_name();
+    match ipc::spawn_helper_elevated(&pipe, std::process::id()) {
+        Ok(helper_pid) => match ipc::PipeClient::connect(&pipe, helper_pid) {
+            Some(c) => Backend::Remote(c),
+            None => Backend::Local(MonitorState::new()),
+        },
+        Err(_) => Backend::Local(MonitorState::new()),
+    }
 }
 
 // Floating widget window, logical size (compact metrics + process list).
@@ -143,28 +219,14 @@ pub fn run() {
     // integrity, which Target Mode won't light. Takes effect on the next launch.
     ipc::clear_own_runasadmin_layer();
 
-    // UI mode. If already elevated (e.g. dev in an admin terminal), monitor
-    // in-process. Otherwise spawn the elevated helper and talk over the pipe; if
-    // the user cancels the UAC prompt, fall back to local unelevated (no ETW).
-    let backend = if ipc::is_elevated() {
-        Backend::Local(MonitorState::new())
-    } else {
-        let pipe = ipc::gen_pipe_name();
-        // spawn the elevated helper and connect; if UAC is cancelled or it
-        // can't connect, fall back to local unelevated (everything but ETW)
-        match ipc::spawn_helper_elevated(&pipe, std::process::id()) {
-            Ok(helper_pid) => match ipc::PipeClient::connect(&pipe, helper_pid) {
-                Some(c) => Backend::Remote(c),
-                None => Backend::Local(MonitorState::new()),
-            },
-            Err(_) => Backend::Local(MonitorState::new()),
-        }
-    };
-
-    // Launched by Windows at logon: stay in the tray, don't show the window.
-    let autostart_launch = args.iter().any(|a| a == "--autostart");
+    let launch = parse_launch(&args);
 
     tauri::Builder::default()
+        // First, so a second launch hands its arguments to this instance and
+        // exits before its setup runs: no second window, helper or UAC prompt.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            apply_launch(app, &parse_launch(&argv), false);
+        }))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -174,7 +236,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
-        .manage(backend)
+        .manage(PendingTab(Mutex::new(launch.tab.clone())))
         .on_window_event(|window, event| {
             // Closing the main window minimizes to tray instead of quitting;
             // "Salir" in the tray is the only real exit.
@@ -186,13 +248,12 @@ pub fn run() {
             }
         })
         .setup(move |app| {
-            // The window is created hidden (tauri.conf.json); show it only on
-            // manual launches so autostart stays in the tray.
-            if !autostart_launch {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.show();
-                }
-            }
+            // Here rather than before the builder, so only the instance that
+            // survives the single-instance check spawns the helper (and asks UAC).
+            app.manage(start_backend());
+            // The window is created hidden (tauri.conf.json); show it unless the
+            // launch asks for the tray (autostart does).
+            apply_launch(app.handle(), &launch, true);
 
             // Tray: toggle widget, restore main, autostart, quit.
             let widget_i =
@@ -269,6 +330,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             set_ui_language,
+            take_launch_tab,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

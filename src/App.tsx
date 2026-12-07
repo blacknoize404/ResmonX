@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useSnapshot } from "@/hooks/useSnapshot";
 import { useI18n } from "@/lib/i18n";
 import { TITLES, type TabId } from "@/lib/tabs";
-import { setUiLanguage } from "@/lib/tauri";
+import { setUiLanguage, takeLaunchTab } from "@/lib/tauri";
 import { Overview } from "@/components/views/Overview";
 import { Cpu } from "@/components/views/Cpu";
 import { Memory } from "@/components/views/Memory";
@@ -85,7 +85,14 @@ export default function App() {
     return () => document.removeEventListener("contextmenu", handler);
   }, []);
 
-  // The widget's row clicks ask the main window to switch tabs.
+  // Opened with --tab: that section wins over the start tab from Options.
+  useEffect(() => {
+    void takeLaunchTab().then((t) => {
+      if (t) setTab(t as TabId);
+    });
+  }, []);
+
+  // The widget's row clicks (and later launches with --tab) switch tabs.
   useEffect(() => {
     const un = listen<string>("switch-tab", (e) => setTab(e.payload as TabId));
     return () => {

@@ -92,9 +92,9 @@
         <h2 class="reveal" data-i18n="feat_title">Todo lo que ves, y lo que otros esconden</h2>
         <div class="grid">
           <article class="card reveal">
-            <span class="tag" data-i18n="c1_tag">8 vistas</span>
+            <span class="tag" data-i18n="c1_tag">9 vistas</span>
             <h3 data-i18n="c1_h">Todo el sistema, de un vistazo</h3>
-            <p data-i18n="c1_p">Resumen, CPU, memoria, disco, red, procesos, GPU y batería. La misma información que el Monitor de recursos, ordenada para leerse.</p>
+            <p data-i18n="c1_p">Resumen, CPU, memoria, disco, red, procesos, GPU, batería y la ficha del equipo. La misma información que el Monitor de recursos, ordenada para leerse.</p>
           </article>
           <article class="card reveal">
             <span class="tag" data-i18n="c2_tag">etw</span>
@@ -110,6 +110,21 @@
             <span class="tag" data-i18n="c10_tag">cortafuegos</span>
             <h3 data-i18n="c10_h">Corta y bloquea la red</h3>
             <p data-i18n="c10_p">Cierra una conexión TCP concreta, o bloquea toda la red de un proceso o de una IP remota. Las reglas se borran al cerrar ResmonX: nadie se queda sin internet por un olvido.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c13_tag">árbol</span>
+            <h3 data-i18n="c13_h">Procesos en árbol, apps aparte</h3>
+            <p data-i18n="c13_p">Ve qué proceso lanzó a cuál, con el consumo total de cada rama, y separa las aplicaciones de los procesos en segundo plano.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c12_tag">discos</span>
+            <h3 data-i18n="c12_h">Cada disco, con sus particiones</h3>
+            <p data-i18n="c12_p">Actividad y transferencia por disco físico, sus particiones (EFI, recuperación, datos) y una ficha del equipo con placa, RAM, CPU, GPU y discos.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c11_tag">en uso</span>
+            <h3 data-i18n="c11_h">¿Quién bloquea ese archivo?</h3>
+            <p data-i18n="c11_p">Mira qué app tiene abierto cada archivo y libéralo sin reiniciar. Expulsa memorias USB y tarjetas SD con seguridad, sin salir de ResmonX.</p>
           </article>
           <article class="card reveal">
             <span class="tag" data-i18n="c4_tag">orden</span>
@@ -139,7 +154,7 @@
           <article class="card reveal">
             <span class="tag" data-i18n="c9_tag">al día</span>
             <h3 data-i18n="c9_h">Se actualiza solo</h3>
-            <p data-i18n="c9_p">Comprueba nuevas versiones e instala actualizaciones firmadas sin perder tu configuración. Interfaz en español y en inglés.</p>
+            <p data-i18n="c9_p">Comprueba nuevas versiones e instala actualizaciones firmadas sin perder tu configuración. Interfaz en español y en inglés, con todas las opciones en un solo sitio.</p>
           </article>
         </div>
       </section>
@@ -189,9 +204,9 @@
           hero_meta: "Windows 10 / 11 &nbsp;·&nbsp; MIT &nbsp;·&nbsp; ~4&nbsp;MB &nbsp;·&nbsp; sin telemetría",
           feat_eyebrow: "Qué muestra",
           feat_title: "Todo lo que ves, y lo que otros esconden",
-          c1_tag: "8 vistas",
+          c1_tag: "9 vistas",
           c1_h: "Todo el sistema, de un vistazo",
-          c1_p: "Resumen, CPU, memoria, disco, red, procesos, GPU y batería. La misma información que el Monitor de recursos, ordenada para leerse.",
+          c1_p: "Resumen, CPU, memoria, disco, red, procesos, GPU, batería y la ficha del equipo. La misma información que el Monitor de recursos, ordenada para leerse.",
           c2_tag: "etw",
           c2_h: "Red por proceso, disco por archivo",
           c2_p: "Qué proceso usa la red y qué archivo se lee o escribe, en tiempo real, con trazas ETW del kernel.",
@@ -201,6 +216,15 @@
           c10_tag: "cortafuegos",
           c10_h: "Corta y bloquea la red",
           c10_p: "Cierra una conexión TCP concreta, o bloquea toda la red de un proceso o de una IP remota. Las reglas se borran al cerrar ResmonX: nadie se queda sin internet por un olvido.",
+          c13_tag: "árbol",
+          c13_h: "Procesos en árbol, apps aparte",
+          c13_p: "Ve qué proceso lanzó a cuál, con el consumo total de cada rama, y separa las aplicaciones de los procesos en segundo plano.",
+          c12_tag: "discos",
+          c12_h: "Cada disco, con sus particiones",
+          c12_p: "Actividad y transferencia por disco físico, sus particiones (EFI, recuperación, datos) y una ficha del equipo con placa, RAM, CPU, GPU y discos.",
+          c11_tag: "en uso",
+          c11_h: "¿Quién bloquea ese archivo?",
+          c11_p: "Mira qué app tiene abierto cada archivo y libéralo sin reiniciar. Expulsa memorias USB y tarjetas SD con seguridad, sin salir de ResmonX.",
           c4_tag: "orden",
           c4_h: "Tablas que responden",
           c4_p: "Ordena cualquier columna con un clic y un mapa de calor resalta al instante lo que consume tus recursos.",
@@ -218,7 +242,7 @@
           c8_p: "Widget flotante con métricas en vivo y bandeja del sistema: cierra la ventana y ResmonX sigue vigilando. Puede arrancar con Windows.",
           c9_tag: "al día",
           c9_h: "Se actualiza solo",
-          c9_p: "Comprueba nuevas versiones e instala actualizaciones firmadas sin perder tu configuración. Interfaz en español y en inglés.",
+          c9_p: "Comprueba nuevas versiones e instala actualizaciones firmadas sin perder tu configuración. Interfaz en español y en inglés, con todas las opciones en un solo sitio.",
           inst_eyebrow: "Instalación",
           inst_title: "Listo en tres pasos",
           step1:
@@ -245,9 +269,9 @@
           hero_meta: "Windows 10 / 11 &nbsp;·&nbsp; MIT &nbsp;·&nbsp; ~4&nbsp;MB &nbsp;·&nbsp; no telemetry",
           feat_eyebrow: "What it shows",
           feat_title: "Everything you see — and what others hide",
-          c1_tag: "8 views",
+          c1_tag: "9 views",
           c1_h: "The whole system, at a glance",
-          c1_p: "Overview, CPU, memory, disk, network, processes, GPU and battery. The same data as Resource Monitor, laid out to be read.",
+          c1_p: "Overview, CPU, memory, disk, network, processes, GPU, battery and a system spec sheet. The same data as Resource Monitor, laid out to be read.",
           c2_tag: "etw",
           c2_h: "Network per process, disk per file",
           c2_p: "Which process uses the network and which file is read or written, in real time, via kernel ETW traces.",
@@ -257,6 +281,15 @@
           c10_tag: "firewall",
           c10_h: "Cut and block network traffic",
           c10_p: "Close one specific TCP connection, or block a whole process or a remote IP. Rules are dropped when ResmonX exits, so a forgotten block never leaves you offline.",
+          c13_tag: "tree",
+          c13_h: "Process tree, apps apart",
+          c13_p: "See which process started which, with each branch's total usage, and split apps from background processes.",
+          c12_tag: "disks",
+          c12_h: "Every disk, with its partitions",
+          c12_p: "Activity and transfer per physical disk, its partitions (EFI, recovery, data) and a spec sheet of your PC: board, RAM, CPU, GPU and drives.",
+          c11_tag: "in use",
+          c11_h: "Who is locking that file?",
+          c11_p: "See which app holds each open file and release it without rebooting. Safely eject USB drives and SD cards without leaving ResmonX.",
           c4_tag: "sort",
           c4_h: "Tables that respond",
           c4_p: "Sort any column with a click, and a heatmap instantly highlights what's eating your resources.",
@@ -274,7 +307,7 @@
           c8_p: "A floating widget with live metrics plus a system tray: close the window and ResmonX keeps watching. It can start with Windows.",
           c9_tag: "up to date",
           c9_h: "Updates itself",
-          c9_p: "Checks for new releases and installs signed updates in place, keeping your setup. UI in English and Spanish.",
+          c9_p: "Checks for new releases and installs signed updates in place, keeping your setup. UI in English and Spanish, with every option in one place.",
           inst_eyebrow: "Install",
           inst_title: "Ready in three steps",
           step1:

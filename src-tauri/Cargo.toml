@@ -1,6 +1,6 @@
 [package]
 name = "resmonx"
-version = "0.9.0"
+version = "0.10.0"
 description = "Monitor de recursos para Windows"
 authors = ["Zierchz"]
 license-file = "../LICENSE"
@@ -57,3 +57,4 @@ windows = { version = "0.62", features = [
     "Wdk_System_SystemInformation",
     "Win32_System_WindowsProgramming",
 ] }
+tauri-plugin-single-instance = "2"
