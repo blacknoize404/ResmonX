@@ -75,7 +75,23 @@ const TABS: { id: TabId; icon: ReactNode }[] = [
       </svg>
     ),
   },
+  {
+    id: "hardware",
+    icon: (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="3.5" y="4" width="13" height="9" rx="1.2" />
+        <path d="M2 16h16M7.5 7.5h5M7.5 10h3" />
+      </svg>
+    ),
+  },
 ];
+
+const OPTIONS_ICON = (
+  <svg viewBox="0 0 20 20" aria-hidden="true">
+    <circle cx="10" cy="10" r="2.5" />
+    <path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" />
+  </svg>
+);
 
 export function Sidebar({ active, onSelect }: { active: TabId; onSelect: (t: TabId) => void }) {
   const { t } = useI18n();
@@ -96,6 +112,20 @@ export function Sidebar({ active, onSelect }: { active: TabId; onSelect: (t: Tab
             <TooltipContent side="right">{t(TITLES[tab.id])}</TooltipContent>
           </Tooltip>
         ))}
+      </nav>
+      <nav className="nav nav-bottom">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              className={cn("nav-item", active === "options" && "active")}
+              onClick={() => onSelect("options")}
+              aria-label={t(TITLES.options)}
+            >
+              {OPTIONS_ICON}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{t(TITLES.options)}</TooltipContent>
+        </Tooltip>
       </nav>
     </aside>
   );

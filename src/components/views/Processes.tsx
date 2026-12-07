@@ -1,31 +1,37 @@
 import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
-import { ProcIcon } from "@/components/tables/ProcIcon";
+import { ProcName } from "@/components/tables/ProcName";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
+import { colMax, PROC_TREE, useProcGroups } from "@/lib/procTree";
+import { updateSettings, useSettings } from "@/lib/settings";
+import { Segmented } from "@/components/layout/Segmented";
 import type { ProcessSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
 
+// parents show these as branch totals in tree mode
+const TREE = {
+  ...PROC_TREE,
+  sum: ["threads", "cpu", "memory", "virtual_memory", "read_bps", "write_bps"] as const,
+};
+
 export function Processes({ snapshot: s }: ViewProps) {
   const { t } = useI18n();
+  const { processTree, groupApps } = useSettings();
+  const groups = useProcGroups();
   // column maxima for the per-cell heatmap
-  const maxMem = Math.max(1, ...s.processes.map((p) => p.memory));
-  const maxRead = Math.max(1, ...s.processes.map((p) => p.read_bps));
-  const maxWrite = Math.max(1, ...s.processes.map((p) => p.write_bps));
+  const maxMem = colMax(s.processes, (p) => p.memory, processTree);
+  const maxRead = colMax(s.processes, (p) => p.read_bps, processTree);
+  const maxWrite = colMax(s.processes, (p) => p.write_bps, processTree);
 
   const columns = useMemo<ColumnDef<ProcessSnapshot, any>[]>(
     () => [
       {
         accessorKey: "name",
         header: t("col.process"),
-        cell: ({ row }) => (
-          <span className="pname">
-            <ProcIcon exe={row.original.exe} />
-            {row.original.name}
-          </span>
-        ),
+        cell: ({ row }) => <ProcName p={row.original} />,
       },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
       { accessorKey: "threads", header: t("col.threads"), sortDescFirst: true, meta: { num: true } },
@@ -69,13 +75,36 @@ export function Processes({ snapshot: s }: ViewProps) {
   );
 
   return (
-    <DataTable
-      data={s.processes}
-      columns={columns}
-      initialSorting={[{ id: "cpu", desc: true }]}
-      filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
-      rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe })}
-      getRowId={(r) => String(r.pid)}
+    <>
+      <div className="section-head end">
+        <ProcViewToggle tree={processTree} />
+      </div>
+      <DataTable
+        data={s.processes}
+        columns={columns}
+        initialSorting={[{ id: "cpu", desc: true }]}
+        filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
+        rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe })}
+        getRowId={(r) => String(r.pid)}
+        tree={processTree ? TREE : undefined}
+        groups={groupApps ? groups : undefined}
+      />
+    </>
+  );
+}
+
+// List / tree switch shared by the process tables
+export function ProcViewToggle({ tree }: { tree: boolean }) {
+  const { t } = useI18n();
+  return (
+    <Segmented
+      label={t("proc.view")}
+      value={tree ? "tree" : "list"}
+      onChange={(v) => updateSettings({ processTree: v === "tree" })}
+      options={[
+        { id: "list", label: t("proc.list") },
+        { id: "tree", label: t("proc.tree") },
+      ]}
     />
   );
 }

@@ -1,7 +1,7 @@
 import { AlertsButton } from "@/components/layout/AlertsButton";
-import { SettingsButton } from "@/components/layout/SettingsButton";
 import { UpdateButton } from "@/components/layout/UpdateButton";
 import { sevClass } from "@/lib/format";
+import { mainGpu } from "@/lib/gpu";
 import { useI18n } from "@/lib/i18n";
 import type { Snapshot } from "@/lib/types";
 
@@ -17,6 +17,7 @@ function Stat({ label, value, pct }: { label: string; value: string; pct?: numbe
 
 export function Topbar({ title, snapshot: s }: { title: string; snapshot: Snapshot | null }) {
   const { t } = useI18n();
+  const gpu = s ? mainGpu(s) : null;
   const memPct = s ? (s.memory.used / s.memory.total) * 100 : undefined;
   return (
     <header className="topbar">
@@ -28,12 +29,11 @@ export function Topbar({ title, snapshot: s }: { title: string; snapshot: Snapsh
           <Stat label="RAM" value={memPct !== undefined ? `${memPct.toFixed(0)}%` : "—"} pct={memPct} />
           <Stat
             label="GPU"
-            value={s?.gpu ? `${s.gpu.utilization}%` : t("na")}
-            pct={s?.gpu?.utilization}
+            value={gpu ? `${gpu.utilization.toFixed(0)}%` : t("na")}
+            pct={gpu?.utilization}
           />
         </div>
         <AlertsButton snapshot={s} />
-        <SettingsButton />
         <UpdateButton />
       </div>
     </header>

@@ -33,6 +33,8 @@ export interface ProcessSnapshot {
   threads: number;
   read_bps: number;
   write_bps: number;
+  parent: number; // 0 = no (live) parent
+  app: boolean; // owns an app window, or helps a same-exe process that does
 }
 
 export interface NicSnapshot {
@@ -50,6 +52,31 @@ export interface Connection {
   state: string;
 }
 
+export interface PartitionSnapshot {
+  number: number;
+  kind: "efi" | "msr" | "recovery" | "data" | "other";
+  size: number;
+  mount: string; // "C:", empty without a drive letter
+  label: string;
+  fs: string;
+  total: number;
+  available: number;
+}
+
+export interface PhysDiskSnapshot {
+  index: number;
+  model: string;
+  kind: string; // NVMe SSD, SSD, HDD
+  bus: string;
+  size: number;
+  active_pct: number;
+  read_bps: number;
+  write_bps: number;
+  queue: number;
+  eject_mount: string | null;
+  partitions: PartitionSnapshot[];
+}
+
 export interface DiskSnapshot {
   name: string;
   mount: string;
@@ -57,6 +84,7 @@ export interface DiskSnapshot {
   total: number;
   available: number;
   removable: boolean;
+  ejectable: boolean; // external drive that can be safely removed
   active_pct: number;
   queue: number;
 }
@@ -86,22 +114,29 @@ export interface FileActivitySnapshot {
 export interface GpuProcess {
   pid: number;
   name: string;
-  vram: number;
-  kind: string;
+  utilization: number;
+  dedicated: number;
+  shared: number;
 }
 
 export interface GpuSnapshot {
   name: string;
+  vendor: string;
+  integrated: boolean;
   utilization: number;
-  mem_used: number;
-  mem_total: number;
-  temp: number;
-  power_w: number;
-  clock_core: number;
-  clock_core_max: number;
-  clock_mem: number;
-  clock_mem_max: number;
-  pstate: string;
+  engines: [string, number][]; // busiest engine types, e.g. ["3D", 12]
+  dedicated_used: number;
+  dedicated_total: number;
+  shared_used: number;
+  shared_total: number;
+  // NVIDIA only (NVML)
+  temp: number | null;
+  power_w: number | null;
+  clock_core: number | null;
+  clock_core_max: number | null;
+  clock_mem: number | null;
+  clock_mem_max: number | null;
+  pstate: string | null;
   processes: GpuProcess[];
 }
 
@@ -120,6 +155,12 @@ export interface BatterySnapshot {
   time_remaining_s: number | null;
 }
 
+// a file held open by a process (on-demand list, not in the snapshot)
+export interface OpenFile {
+  pid: number;
+  path: string;
+}
+
 // active WFP block rule (dropped when ResmonX exits)
 export interface FirewallRule {
   id: number;
@@ -135,8 +176,9 @@ export interface Snapshot {
   nics: NicSnapshot[];
   connections: Connection[];
   disks: DiskSnapshot[];
+  physical_disks: PhysDiskSnapshot[];
   services: ServiceSnapshot[];
-  gpu: GpuSnapshot | null;
+  gpus: GpuSnapshot[]; // every adapter, integrated included
   battery: BatterySnapshot | null;
   etw: boolean;
   net_procs: NetProcSnapshot[];
@@ -147,12 +189,17 @@ export interface Snapshot {
 // rolling history for sparklines
 export interface History {
   cpu: number[];
+  cores: number[][]; // per logical core
   mem: number[];
   rx: number[];
   tx: number[];
-  gpu: number[];
+  gpu: number[]; // main GPU (see mainGpu)
+  gpus: number[][]; // per adapter, same order as Snapshot.gpus
   read: number[];
   write: number[];
+  // per physical disk number: activity % and read + write bytes/s
+  diskActive: Record<number, number[]>;
+  diskIo: Record<number, number[]>;
   batt: number[];
   battMw: number[];
 }
@@ -170,4 +217,78 @@ export interface CtxTarget {
   name: string;
   exe: string;
   conn?: CtxConn;
+}
+
+// ---- hardware inventory (get_hardware_info; mirrors monitor/hardware.rs) ----
+export interface HwCpu {
+  name: string;
+  vendor: string;
+  socket: string;
+  physical_cores: number;
+  logical_cores: number;
+  base_mhz: number;
+  l1_kb: number;
+  l2_kb: number;
+  l3_kb: number;
+}
+export interface HwMemoryModule {
+  slot: string;
+  size: number;
+  kind: string;
+  form_factor: string;
+  speed_mts: number;
+  configured_mts: number;
+  manufacturer: string;
+  part_number: string;
+}
+export interface HwMemory {
+  total: number;
+  slots_total: number;
+  slots_used: number;
+  modules: HwMemoryModule[];
+}
+export interface HwGpu {
+  name: string;
+  vendor: string;
+  dedicated: number;
+  shared: number;
+  driver: string;
+}
+export interface HwDisk {
+  index: number;
+  model: string;
+  size: number;
+  kind: string;
+  bus: string;
+  volumes: string[];
+}
+export interface HwNet {
+  name: string;
+  mac: string;
+  ips: string[];
+}
+export interface HwBoard {
+  system_vendor: string;
+  system_model: string;
+  board_vendor: string;
+  board_model: string;
+  bios_vendor: string;
+  bios_version: string;
+  bios_date: string;
+}
+export interface HwOs {
+  name: string;
+  version: string;
+  build: string;
+  hostname: string;
+  boot_time: number;
+}
+export interface HardwareInfo {
+  os: HwOs;
+  board: HwBoard;
+  cpu: HwCpu;
+  memory: HwMemory;
+  gpus: HwGpu[];
+  disks: HwDisk[];
+  network: HwNet[];
 }

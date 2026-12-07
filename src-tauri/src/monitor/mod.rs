@@ -1,8 +1,12 @@
+mod appwin;
 mod battery;
 pub mod control;
 mod cpufreq;
+pub mod eject;
 mod etw;
 pub mod firewall;
+pub mod handles;
+pub mod hardware;
 mod gpu;
 pub mod icons;
 mod net;
@@ -52,6 +56,11 @@ pub struct ProcessSnapshot {
     threads: u32,
     read_bps: u64,
     write_bps: u64,
+    /// parent PID, 0 when it has none or the parent exited and its PID was reused
+    parent: u32,
+    /// part of an app (Task Manager's "Apps" group): owns a visible window, or
+    /// descends from a process of the same exe that does (browser helpers)
+    app: bool,
 }
 
 #[derive(Serialize)]
@@ -79,8 +88,72 @@ pub struct DiskSnapshot {
     total: u64,
     available: u64,
     removable: bool,
+    /// external drive the user can safely remove (USB/SD/removable media)
+    ejectable: bool,
     active_pct: f64,
     queue: f64,
+}
+
+/// One partition of a physical disk; the volume fields are empty when it has
+/// no drive letter (EFI, recovery…).
+#[derive(Serialize)]
+pub struct PartitionSnapshot {
+    number: u32,
+    kind: String, // efi, msr, recovery, data, other
+    size: u64,
+    mount: String,
+    label: String,
+    fs: String,
+    total: u64,
+    available: u64,
+}
+
+#[derive(Serialize)]
+pub struct PhysDiskSnapshot {
+    index: u32,
+    model: String,
+    kind: String,
+    bus: String,
+    size: u64,
+    active_pct: f64,
+    read_bps: u64,
+    write_bps: u64,
+    queue: f64,
+    /// mount of a volume to eject the whole device with, if it's removable
+    eject_mount: Option<String>,
+    partitions: Vec<PartitionSnapshot>,
+}
+
+/// Disk models and partition tables: re-read only when the set of mounted
+/// volumes changes (a drive plugged in or removed), not every tick.
+#[derive(Default)]
+struct DiskLayout {
+    key: String,
+    disks: Vec<(hardware::DiskInfo, Vec<hardware::PartInfo>)>,
+    // mount -> (disk number, partition number)
+    volumes: HashMap<String, (u32, u32)>,
+}
+
+impl DiskLayout {
+    fn refresh(&mut self, mounts: &[String]) {
+        let key = mounts.join("|");
+        if key == self.key && !self.disks.is_empty() {
+            return;
+        }
+        self.key = key;
+        self.disks = hardware::disks().into_iter().map(|d| {
+            let parts = hardware::partitions(d.index);
+            (d, parts)
+        }).collect();
+        self.volumes = mounts
+            .iter()
+            .filter_map(|m| {
+                let h = eject::volume_path(m).and_then(|p| eject::open(&p, 0))?;
+                let n = eject::device_number(&h)?;
+                Some((m.clone(), (n.DeviceNumber, n.PartitionNumber)))
+            })
+            .collect();
+    }
 }
 
 #[derive(Serialize)]
@@ -98,8 +171,9 @@ pub struct Snapshot {
     nics: Vec<NicSnapshot>,
     connections: Vec<net::Connection>,
     disks: Vec<DiskSnapshot>,
+    physical_disks: Vec<PhysDiskSnapshot>,
     services: Vec<services::ServiceSnapshot>,
-    gpu: Option<gpu::GpuSnapshot>,
+    gpus: Vec<gpu::GpuSnapshot>,
     battery: Option<battery::BatterySnapshot>,
     etw: bool,
     net_procs: Vec<NetProcSnapshot>,
@@ -119,6 +193,9 @@ struct Inner {
     counters: pdh::SysCounters,
     etw: etw::EtwMonitor,
     last: Instant,
+    // mount -> ejectable; probed once per mount (an IOCTL per drive per tick is waste)
+    ejectable: HashMap<String, bool>,
+    layout: DiskLayout,
 }
 
 /// "C:\" -> "C:" (PDH LogicalDisk instance).
@@ -148,6 +225,8 @@ impl MonitorState {
             counters: pdh::SysCounters::new(&instances),
             etw: etw::EtwMonitor::new(),
             last: Instant::now(),
+            ejectable: HashMap::new(),
+            layout: DiskLayout::default(),
         }))
     }
 }
@@ -162,11 +241,13 @@ impl MonitorState {
     inner.sys.refresh_memory();
     inner.sys.refresh_processes(ProcessesToUpdate::All, true);
     inner.networks.refresh(true);
+    // re-lists too (true): drives plugged in or removed show up
     inner.disks.refresh(true);
     inner.counters.collect();
     let thread_map = threads::thread_counts();
     // reliable working set by pid (sysinfo returns 0 for processes like vmmemWSL)
     let ws_map = procmem::working_sets();
+    let app_pids = appwin::app_pids();
 
     let cores = inner.sys.cpus().len().max(1);
     let names: HashMap<u32, String> = inner
@@ -206,11 +287,28 @@ impl MonitorState {
         hard_faults_ps: mem.hard_faults_ps,
     };
 
+    // A parent is only valid if it started before the child: Windows reuses
+    // PIDs, so a stale parent PID can point at an unrelated, newer process.
+    let started: HashMap<u32, u64> = inner
+        .sys
+        .processes()
+        .iter()
+        .map(|(pid, p)| (pid.as_u32(), p.start_time()))
+        .collect();
     let mut processes: Vec<ProcessSnapshot> = inner
         .sys
         .processes()
         .values()
         .map(|p| {
+            let parent = p
+                .parent()
+                .map(|pp| pp.as_u32())
+                .filter(|pp| {
+                    started
+                        .get(pp)
+                        .is_some_and(|&t| t <= p.start_time() && *pp != p.pid().as_u32())
+                })
+                .unwrap_or(0);
             let du = p.disk_usage();
             let pid = p.pid().as_u32();
             // if sysinfo couldn't read the memory (0), use the system working set
@@ -229,9 +327,29 @@ impl MonitorState {
                 threads: thread_map.get(&pid).copied().unwrap_or(0),
                 read_bps: (du.read_bytes as f64 / elapsed) as u64,
                 write_bps: (du.written_bytes as f64 / elapsed) as u64,
+                parent,
+                app: app_pids.contains(&pid),
             }
         })
         .collect();
+    // helpers of an app (same exe, below the windowed process) join its group
+    let info: HashMap<u32, (u32, String, bool)> =
+        processes.iter().map(|p| (p.pid, (p.parent, p.exe.clone(), p.app))).collect();
+    for p in processes.iter_mut().filter(|p| !p.app && !p.exe.is_empty()) {
+        let mut cur = p.parent;
+        for _ in 0..32 {
+            match info.get(&cur) {
+                Some((parent, exe, app)) if *exe == p.exe => {
+                    if *app {
+                        p.app = true;
+                        break;
+                    }
+                    cur = *parent;
+                }
+                _ => break,
+            }
+        }
+    }
     processes.sort_by(|a, b| b.cpu.total_cmp(&a.cpu));
 
     let disks: Vec<DiskSnapshot> = inner
@@ -241,6 +359,10 @@ impl MonitorState {
         .map(|d| {
             let mount = d.mount_point().to_string_lossy().into_owned();
             let (active_pct, queue) = inner.counters.disk(&disk_instance(&mount));
+            let ejectable = *inner
+                .ejectable
+                .entry(mount.clone())
+                .or_insert_with(|| eject::is_ejectable(&mount));
             DiskSnapshot {
                 name: d.name().to_string_lossy().into_owned(),
                 mount,
@@ -248,8 +370,60 @@ impl MonitorState {
                 total: d.total_space(),
                 available: d.available_space(),
                 removable: d.is_removable(),
+                ejectable,
                 active_pct,
                 queue,
+            }
+        })
+        .collect();
+
+    let mounts: Vec<String> = disks.iter().map(|d| d.mount.clone()).collect();
+    inner.layout.refresh(&mounts);
+    let perf = inner.counters.physical();
+    let physical_disks: Vec<PhysDiskSnapshot> = inner
+        .layout
+        .disks
+        .iter()
+        .map(|(info, parts)| {
+            let vol = |d: &&DiskSnapshot| inner.layout.volumes.get(&d.mount).is_some_and(|v| v.0 == info.index);
+            let on_disk: Vec<&DiskSnapshot> = disks.iter().filter(vol).collect();
+            let part = |number: u32, kind: &str, size: u64| {
+                let v = on_disk
+                    .iter()
+                    .find(|d| inner.layout.volumes.get(&d.mount).is_some_and(|v| v.1 == number));
+                PartitionSnapshot {
+                    number,
+                    kind: kind.into(),
+                    size,
+                    mount: v.map(|d| disk_instance(&d.mount)).unwrap_or_default(),
+                    label: v.map(|d| d.name.clone()).unwrap_or_default(),
+                    fs: v.map(|d| d.fs.clone()).unwrap_or_default(),
+                    total: v.map(|d| d.total).unwrap_or(0),
+                    available: v.map(|d| d.available).unwrap_or(0),
+                }
+            };
+            let mut partitions: Vec<PartitionSnapshot> =
+                parts.iter().map(|p| part(p.number, p.kind, p.size)).collect();
+            // media with no partition table (some USB sticks, SD cards): one volume
+            if partitions.is_empty() {
+                partitions.extend(on_disk.iter().map(|d| {
+                    let n = inner.layout.volumes.get(&d.mount).map(|v| v.1).unwrap_or(0);
+                    part(n, "data", d.total)
+                }));
+            }
+            let p = perf.get(&info.index).copied().unwrap_or_default();
+            PhysDiskSnapshot {
+                index: info.index,
+                model: info.model.clone(),
+                kind: info.kind.clone(),
+                bus: info.bus.clone(),
+                size: info.size,
+                active_pct: p.active_pct,
+                read_bps: p.read_bps as u64,
+                write_bps: p.write_bps as u64,
+                queue: p.queue,
+                eject_mount: on_disk.iter().find(|d| d.ejectable).map(|d| d.mount.clone()),
+                partitions,
             }
         })
         .collect();
@@ -297,8 +471,9 @@ impl MonitorState {
         nics,
         connections: net::collect(&names),
         disks,
+        physical_disks,
         services: services::collect(),
-        gpu: inner.gpu.snapshot(&names),
+        gpus: inner.gpu.snapshot(&names),
         battery: inner.battery.snapshot(),
         etw: inner.etw.available(),
         net_procs,

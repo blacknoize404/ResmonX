@@ -1,7 +1,10 @@
 use windows::core::PCWSTR;
+use std::collections::HashMap;
 use windows::Win32::System::Performance::{
-    PdhAddEnglishCounterW, PdhCollectQueryData, PdhGetFormattedCounterValue, PdhOpenQueryW,
-    PDH_FMT_COUNTERVALUE, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
+    PdhAddEnglishCounterW, PdhCollectQueryData, PdhGetFormattedCounterArrayW,
+    PdhGetFormattedCounterValue, PdhOpenQueryW, PDH_CSTATUS_NEW_DATA, PDH_CSTATUS_VALID_DATA,
+    PDH_FMT_COUNTERVALUE, PDH_FMT_COUNTERVALUE_ITEM_W, PDH_FMT_DOUBLE, PDH_HCOUNTER, PDH_HQUERY,
+    PDH_MORE_DATA,
 };
 
 /// PDH counters for memory and per logical disk (English names).
@@ -16,6 +19,17 @@ pub struct SysCounters {
     commit_limit: PDH_HCOUNTER,
     // (instance, % active time, current queue)
     disks: Vec<(String, PDH_HCOUNTER, PDH_HCOUNTER)>,
+    // PhysicalDisk(*) wildcards: idle %, read B/s, write B/s, queue
+    phys: [PDH_HCOUNTER; 4],
+}
+
+/// Live counters of one physical disk.
+#[derive(Default, Clone, Copy)]
+pub struct PhysPerf {
+    pub active_pct: f64,
+    pub read_bps: f64,
+    pub write_bps: f64,
+    pub queue: f64,
 }
 
 // See the Send note in cpufreq.rs: the state Mutex serializes the calls.
@@ -55,6 +69,7 @@ impl SysCounters {
                 committed: PDH_HCOUNTER::default(),
                 commit_limit: PDH_HCOUNTER::default(),
                 disks: Vec::new(),
+                phys: [PDH_HCOUNTER::default(); 4],
             };
             if !ok {
                 return s;
@@ -76,6 +91,13 @@ impl SysCounters {
                     add(query, &format!("\\LogicalDisk({inst})\\Current Disk Queue Length")),
                 ));
             }
+            // wildcards pick up disks plugged in later on their own
+            s.phys = [
+                add(query, "\\PhysicalDisk(*)\\% Idle Time"),
+                add(query, "\\PhysicalDisk(*)\\Disk Read Bytes/sec"),
+                add(query, "\\PhysicalDisk(*)\\Disk Write Bytes/sec"),
+                add(query, "\\PhysicalDisk(*)\\Current Disk Queue Length"),
+            ];
             // first sample for the rate counters
             PdhCollectQueryData(query);
             s
@@ -119,6 +141,27 @@ impl SysCounters {
         }
     }
 
+    /// Per physical disk number, after collect(). Instances are named
+    /// "0 C: D:" (disk number, then its letters); "_Total" is skipped.
+    pub fn physical(&self) -> HashMap<u32, PhysPerf> {
+        let mut out: HashMap<u32, PhysPerf> = HashMap::new();
+        for (i, c) in self.phys.iter().enumerate() {
+            for (inst, v) in read_array(*c) {
+                let Some(n) = inst.split_whitespace().next().and_then(|n| n.parse::<u32>().ok()) else {
+                    continue;
+                };
+                let p = out.entry(n).or_default();
+                match i {
+                    0 => p.active_pct = (100.0 - v).clamp(0.0, 100.0),
+                    1 => p.read_bps = v,
+                    2 => p.write_bps = v,
+                    _ => p.queue = v,
+                }
+            }
+        }
+        out
+    }
+
     /// (% active, queue) of a drive, after collect().
     pub fn disk(&self, instance: &str) -> (f64, f64) {
         for (inst, active, queue) in &self.disks {
@@ -130,5 +173,42 @@ impl SysCounters {
             }
         }
         (0.0, 0.0)
+    }
+}
+
+/// (instance name, value) for every instance of a wildcard counter.
+pub(crate) fn read_array(counter: PDH_HCOUNTER) -> Vec<(String, f64)> {
+    if counter.is_invalid() {
+        return Vec::new();
+    }
+    unsafe {
+        let mut size = 0u32;
+        let mut count = 0u32;
+        if PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, None)
+            != PDH_MORE_DATA
+        {
+            return Vec::new();
+        }
+        // u64 backing keeps the item structs aligned; names live after them
+        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+        let items = buf.as_mut_ptr() as *mut PDH_FMT_COUNTERVALUE_ITEM_W;
+        if PdhGetFormattedCounterArrayW(counter, PDH_FMT_DOUBLE, &mut size, &mut count, Some(items))
+            != 0
+        {
+            return Vec::new();
+        }
+        std::slice::from_raw_parts(items, count as usize)
+            .iter()
+            .filter(|it| {
+                it.FmtValue.CStatus == PDH_CSTATUS_VALID_DATA
+                    || it.FmtValue.CStatus == PDH_CSTATUS_NEW_DATA
+            })
+            .map(|it| {
+                (
+                    it.szName.to_string().unwrap_or_default(),
+                    it.FmtValue.Anonymous.doubleValue,
+                )
+            })
+            .collect()
     }
 }

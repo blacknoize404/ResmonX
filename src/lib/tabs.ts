@@ -8,7 +8,9 @@ export type TabId =
   | "network"
   | "processes"
   | "gpu"
-  | "battery";
+  | "battery"
+  | "hardware"
+  | "options";
 
 // i18n key of the title shown in the top bar and sidebar per section
 export const TITLES: Record<TabId, MsgKey> = {
@@ -20,4 +22,6 @@ export const TITLES: Record<TabId, MsgKey> = {
   processes: "tab.processes",
   gpu: "tab.gpu",
   battery: "tab.battery",
+  hardware: "tab.hardware",
+  options: "tab.options",
 };

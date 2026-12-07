@@ -5,6 +5,7 @@ import { NetCard } from "@/components/cards/resourceCards";
 import { MetricCard } from "@/components/cards/MetricCard";
 import { Sparkline } from "@/components/cards/Sparkline";
 import { DataTable } from "@/components/tables/DataTable";
+import { ProcIcon } from "@/components/tables/ProcIcon";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { Button } from "@/components/ui/button";
 import { fmtBytes, heat } from "@/lib/format";
@@ -19,8 +20,22 @@ const isListening = (c: Connection) =>
   c.protocol === "UDP" || c.state.toUpperCase().includes("LISTEN");
 
 interface NetProcRow extends NetProcSnapshot {
+  exe: string;
   total: number;
 }
+
+// connection rows carry only a PID; the exe comes from the process list
+interface ConnRow extends Connection {
+  exe: string;
+}
+
+// process name with its exe icon, shared by every table in this view
+const nameCell = (name: string, exe: string) => (
+  <span className="pname">
+    <ProcIcon exe={exe} />
+    {name}
+  </span>
+);
 
 export function Network({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
@@ -46,22 +61,32 @@ export function Network({ snapshot: s, history }: ViewProps) {
           const n = netByPid.get(p.pid);
           const sent_bps = n?.sent_bps ?? 0;
           const recv_bps = n?.recv_bps ?? 0;
-          return { pid: p.pid, name: p.name, sent_bps, recv_bps, total: sent_bps + recv_bps };
+          return {
+            pid: p.pid,
+            name: p.name,
+            exe: p.exe,
+            sent_bps,
+            recv_bps,
+            total: sent_bps + recv_bps,
+          };
         })
         // Alphabetical so ties resolve the same way every tick: sorting is
         // stable, and the backend's CPU order would reshuffle the idle rows.
         .sort((a, b) => a.name.localeCompare(b.name)),
     [s.processes, netByPid],
   );
-  const connsData = useMemo(() => s.connections.filter((c) => !isListening(c)), [s.connections]);
-  const listenData = useMemo(() => s.connections.filter(isListening), [s.connections]);
-
-  // connection and ETW rows only carry a PID; the exe path comes from the
-  // process list and is what the firewall rules and "open location" need
+  // connection rows only carry a PID; the exe path comes from the process list
+  // and is what the icon, the firewall rules and "open location" need
   const exeByPid = useMemo(
     () => new Map(s.processes.map((p) => [p.pid, p.exe])),
     [s.processes],
   );
+  const connRows = useMemo<ConnRow[]>(
+    () => s.connections.map((c) => ({ ...c, exe: exeByPid.get(c.pid) ?? "" })),
+    [s.connections, exeByPid],
+  );
+  const connsData = useMemo(() => connRows.filter((c) => !isListening(c)), [connRows]);
+  const listenData = useMemo(() => connRows.filter(isListening), [connRows]);
 
   // per-column maxima for the heatmap
   const maxSent = Math.max(1, ...s.net_procs.map((p) => p.sent_bps));
@@ -70,7 +95,11 @@ export function Network({ snapshot: s, history }: ViewProps) {
 
   const netColumns = useMemo<ColumnDef<NetProcRow, any>[]>(
     () => [
-      { accessorKey: "name", header: t("col.process") },
+      {
+        accessorKey: "name",
+        header: t("col.process"),
+        cell: ({ row }) => nameCell(row.original.name, row.original.exe),
+      },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
       {
         accessorKey: "sent_bps",
@@ -97,9 +126,13 @@ export function Network({ snapshot: s, history }: ViewProps) {
     [maxSent, maxRecv, maxTotal, t],
   );
 
-  const connColumns = useMemo<ColumnDef<Connection, any>[]>(
+  const connColumns = useMemo<ColumnDef<ConnRow, any>[]>(
     () => [
-      { accessorKey: "process", header: t("col.process") },
+      {
+        accessorKey: "process",
+        header: t("col.process"),
+        cell: ({ row }) => nameCell(row.original.process, row.original.exe),
+      },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
       { accessorKey: "protocol", header: "Proto" },
       { accessorKey: "local", header: "Local" },
@@ -109,9 +142,13 @@ export function Network({ snapshot: s, history }: ViewProps) {
     [t],
   );
 
-  const listenColumns = useMemo<ColumnDef<Connection, any>[]>(
+  const listenColumns = useMemo<ColumnDef<ConnRow, any>[]>(
     () => [
-      { accessorKey: "process", header: t("col.process") },
+      {
+        accessorKey: "process",
+        header: t("col.process"),
+        cell: ({ row }) => nameCell(row.original.process, row.original.exe),
+      },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
       { accessorKey: "protocol", header: "Proto" },
       { accessorKey: "local", header: t("col.localAddr") },
@@ -206,7 +243,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
               rowTarget={(r) => ({
                 pid: r.pid,
                 name: r.name,
-                exe: exeByPid.get(r.pid) ?? "",
+                exe: r.exe,
               })}
               getRowId={(r) => String(r.pid)}
             />
@@ -220,7 +257,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
             rowTarget={(r) => ({
               pid: r.pid,
               name: r.process,
-              exe: exeByPid.get(r.pid) ?? "",
+              exe: r.exe,
               conn: { protocol: r.protocol, local: r.local, remote: r.remote },
             })}
           />
@@ -234,7 +271,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
             rowTarget={(r) => ({
               pid: r.pid,
               name: r.process,
-              exe: exeByPid.get(r.pid) ?? "",
+              exe: r.exe,
             })}
           />
         )}

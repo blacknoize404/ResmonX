@@ -58,6 +58,9 @@ enum Req {
     BlockIp(String),
     Unblock(u64),
     Icon(String),
+    Eject(String),
+    OpenFiles,
+    CloseFile { pid: u32, path: String },
     Shutdown,
 }
 
@@ -66,6 +69,7 @@ enum Resp {
     Snapshot(Value),
     Action(Result<(), String>),
     Icon(Option<String>),
+    Value(Result<Value, String>),
 }
 
 fn to_wide(s: &str) -> Vec<u16> {
@@ -251,6 +255,21 @@ impl PipeClient {
     pub fn unblock(&self, id: u64) -> Result<(), String> {
         self.action(Req::Unblock(id))
     }
+    pub fn eject(&self, mount: String) -> Result<(), String> {
+        self.action(Req::Eject(mount))
+    }
+    fn value(&self, req: Req) -> Result<Value, String> {
+        match self.call(&req) {
+            Some(Resp::Value(r)) => r,
+            _ => Err("sin respuesta del ayudante".into()),
+        }
+    }
+    pub fn open_files(&self) -> Result<Value, String> {
+        self.value(Req::OpenFiles)
+    }
+    pub fn close_file(&self, pid: u32, path: String) -> Result<Value, String> {
+        self.value(Req::CloseFile { pid, path })
+    }
     // Ask the helper to exit so the updater can replace the locked .exe.
     pub fn shutdown(&self) -> Result<(), String> {
         self.action(Req::Shutdown)
@@ -286,6 +305,13 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         Req::BlockIp(ip) => Resp::Action(firewall::block_ip(&ip)),
         Req::Unblock(id) => Resp::Action(firewall::unblock(id)),
         Req::Icon(path) => Resp::Icon(icons::get_icon(path)),
+        Req::Eject(mount) => Resp::Action(crate::monitor::eject::eject(&mount)),
+        Req::OpenFiles => Resp::Value(
+            serde_json::to_value(crate::monitor::handles::open_files()).map_err(|e| e.to_string()),
+        ),
+        Req::CloseFile { pid, path } => Resp::Value(
+            crate::monitor::handles::close_file(pid, &path).map(Value::from),
+        ),
         Req::Shutdown => Resp::Action(Ok(())),
     }
 }

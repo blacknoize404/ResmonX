@@ -9,6 +9,8 @@ import { ServiceBadge } from "@/components/tables/ServiceBadge";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
+import { updateSettings, useSettings } from "@/lib/settings";
+import { Segmented } from "@/components/layout/Segmented";
 import { nameOrPid, svcFilter } from "@/lib/filters";
 import type { ProcessSnapshot, ServiceSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
@@ -21,6 +23,7 @@ interface SvcRow extends ServiceSnapshot {
 export function Cpu({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
   const [sub, setSub] = useState<"proc" | "svc">("proc");
+  const { coreView } = useSettings();
 
   const totalThreads = s.processes.reduce((a, p) => a + p.threads, 0);
 
@@ -99,8 +102,19 @@ export function Cpu({ snapshot: s, history }: ViewProps) {
         </div>
       </aside>
       <div className="split-main">
-        <h2 className="section-title first">{t("sec.cores")}</h2>
-        <CoreGrid perCore={s.cpu.per_core} />
+        <div className="section-head">
+          <h2 className="section-title first">{t("sec.cores")}</h2>
+          <Segmented
+            label={t("cpu.coreView")}
+            value={coreView}
+            onChange={(v) => updateSettings({ coreView: v })}
+            options={[
+              { id: "bars", label: t("cpu.viewBars") },
+              { id: "graphs", label: t("cpu.viewGraphs") },
+            ]}
+          />
+        </div>
+        <CoreGrid perCore={s.cpu.per_core} history={history.cores} mode={coreView} />
         <Subtabs
           tabs={[
             { id: "proc", label: t("sub.processes") },

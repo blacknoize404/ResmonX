@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { getSettings } from "@/lib/settings";
 
 // single accent for sparklines and values (matches --primary in CSS)
 export const ACCENT = "#6d8db3";
@@ -24,6 +25,7 @@ export function sevClass(pct: number): string {
 
 // heatmap-style background (Task Manager): translucent orange by intensity
 export function heat(ratio: number): CSSProperties | undefined {
+  if (!getSettings().heatmap) return undefined;
   const r = Math.max(0, Math.min(1, ratio));
   if (r < 0.01) return undefined;
   return { background: `rgba(255, 140, 0, ${(0.1 + 0.5 * r).toFixed(3)})` };

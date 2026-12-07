@@ -1,8 +1,8 @@
 import { MetricCard } from "./MetricCard";
 import { Sparkline } from "./Sparkline";
 import { fmtBytes } from "@/lib/format";
-import { useI18n, type MsgKey } from "@/lib/i18n";
-import type { BatterySnapshot, History, Snapshot } from "@/lib/types";
+import { useI18n, type MsgKey, type TFn } from "@/lib/i18n";
+import type { BatterySnapshot, GpuSnapshot, History, Snapshot } from "@/lib/types";
 
 // Canonical cards, identical in Overview and each section.
 
@@ -96,17 +96,31 @@ export function BatteryCard({ s, history }: { s: Snapshot; history: History }) {
   );
 }
 
-export function GpuCard({ s, history }: { s: Snapshot; history: History }) {
+// GPU line for cards: name plus the NVML extras when the card has them
+export function gpuDetail(g: GpuSnapshot, t: TFn): string {
+  const parts = [g.name];
+  if (g.dedicated_total > 0) parts.push(`${fmtBytes(g.dedicated_used)} VRAM`);
+  else parts.push(t("gpu.sharedShort", { v: fmtBytes(g.shared_used) }));
+  if (g.temp != null) parts.push(`${g.temp}°C`);
+  if (g.power_w != null) parts.push(`${g.power_w.toFixed(1)} W`);
+  return parts.join(" · ");
+}
+
+export function GpuCard({ s, history, index }: { s: Snapshot; history: History; index: number }) {
   const { t } = useI18n();
-  if (!s.gpu) return null;
-  const g = s.gpu;
+  const g = s.gpus[index];
+  if (!g) return null;
+  const title =
+    s.gpus.length > 1
+      ? `${t("tab.gpu")} ${index} · ${t(g.integrated ? "gpu.integrated" : "gpu.dedicated")}`
+      : t("tab.gpu");
   return (
     <MetricCard
-      title={t("tab.gpu")}
-      value={`${g.utilization}% · ${g.clock_core} MHz`}
-      detail={`${g.name} · ${fmtBytes(g.mem_used)} VRAM · ${g.temp}°C · ${g.power_w.toFixed(1)} W · ${g.pstate}`}
+      title={title}
+      value={`${g.utilization.toFixed(0)}%${g.clock_core != null ? ` · ${g.clock_core} MHz` : ""}`}
+      detail={gpuDetail(g, t)}
     >
-      <Sparkline values={history.gpu} max={100} />
+      <Sparkline values={history.gpus[index] ?? []} max={100} />
     </MetricCard>
   );
 }

@@ -9,12 +9,15 @@ import {
   NetCard,
 } from "@/components/cards/resourceCards";
 import { DataTable } from "@/components/tables/DataTable";
-import { ProcIcon } from "@/components/tables/ProcIcon";
+import { ProcName } from "@/components/tables/ProcName";
 import { ServiceBadge } from "@/components/tables/ServiceBadge";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
+import { colMax, PROC_TREE, useProcGroups } from "@/lib/procTree";
+import { useSettings } from "@/lib/settings";
+import { ProcViewToggle } from "./Processes";
 import type { ProcessSnapshot, ServiceSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
 
@@ -23,9 +26,14 @@ interface OvProc extends ProcessSnapshot {
   net: number;
 }
 
+// parents show these as branch totals in tree mode
+const TREE = { ...PROC_TREE, sum: ["cpu", "memory", "io", "net", "threads"] as const };
+
 export function Overview({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
   const [sub, setSub] = useState<"proc" | "svc">("proc");
+  const { processTree, groupApps } = useSettings();
+  const groups = useProcGroups();
 
   const netByPid = useMemo(
     () => new Map(s.net_procs.map((p) => [p.pid, p.sent_bps + p.recv_bps])),
@@ -41,9 +49,9 @@ export function Overview({ snapshot: s, history }: ViewProps) {
     [s.processes, netByPid],
   );
 
-  const maxMem = Math.max(1, ...rows.map((p) => p.memory));
-  const maxDisk = Math.max(1, ...rows.map((p) => p.io));
-  const maxNet = Math.max(1, ...rows.map((p) => p.net));
+  const maxMem = colMax(rows, (p) => p.memory, processTree);
+  const maxDisk = colMax(rows, (p) => p.io, processTree);
+  const maxNet = colMax(rows, (p) => p.net, processTree);
   const etw = s.etw;
 
   const procColumns = useMemo<ColumnDef<OvProc, any>[]>(
@@ -51,12 +59,7 @@ export function Overview({ snapshot: s, history }: ViewProps) {
       {
         accessorKey: "name",
         header: t("col.process"),
-        cell: ({ row }) => (
-          <span className="pname">
-            <ProcIcon exe={row.original.exe} />
-            {row.original.name}
-          </span>
-        ),
+        cell: ({ row }) => <ProcName p={row.original} />,
       },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
       {
@@ -120,20 +123,25 @@ export function Overview({ snapshot: s, history }: ViewProps) {
           <MemCard s={s} history={history} />
           <NetCard s={s} history={history} />
           <DiskCard s={s} history={history} />
-          {s.gpu && <GpuCard s={s} history={history} />}
+          {s.gpus.map((_, i) => (
+            <GpuCard key={i} s={s} history={history} index={i} />
+          ))}
           {s.battery && <BatteryCard s={s} history={history} />}
         </div>
       </aside>
       <div className="split-main">
         <h2 className="sr-only">{t("sec.detail")}</h2>
-        <Subtabs
-          tabs={[
-            { id: "proc", label: t("sub.processes") },
-            { id: "svc", label: t("sub.services") },
-          ]}
-          active={sub}
-          onChange={setSub}
-        />
+        <div className="subtabs-row">
+          <Subtabs
+            tabs={[
+              { id: "proc", label: t("sub.processes") },
+              { id: "svc", label: t("sub.services") },
+            ]}
+            active={sub}
+            onChange={setSub}
+          />
+          {sub === "proc" && <ProcViewToggle tree={processTree} />}
+        </div>
         {sub === "proc" && (
           <DataTable
             data={rows}
@@ -142,6 +150,8 @@ export function Overview({ snapshot: s, history }: ViewProps) {
             filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
             rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe })}
             getRowId={(r) => String(r.pid)}
+            tree={processTree ? TREE : undefined}
+            groups={groupApps ? groups : undefined}
           />
         )}
         {sub === "svc" && (

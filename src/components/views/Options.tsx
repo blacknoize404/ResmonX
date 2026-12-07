@@ -1,0 +1,205 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertRow } from "@/components/layout/AlertsButton";
+import { Segmented } from "@/components/layout/Segmented";
+import { Button } from "@/components/ui/button";
+import { saveAlertSettings, useAlertSettings, DEFAULT_ALERTS } from "@/lib/alerts";
+import { useI18n, type Lang } from "@/lib/i18n";
+import {
+  POLL_CHOICES,
+  resetSettings,
+  updateSettings,
+  useSettings,
+} from "@/lib/settings";
+import { TITLES, type TabId } from "@/lib/tabs";
+import { getAutostart, setAutostart } from "@/lib/tauri";
+
+// label + explanation on the left, its control on the right
+function Setting({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="opt-row">
+      <div className="opt-text">
+        <div className="opt-label">{label}</div>
+        {hint && <div className="opt-hint">{hint}</div>}
+      </div>
+      <div className="opt-control">{children}</div>
+    </div>
+  );
+}
+
+function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      aria-label={label}
+      className="opt-switch"
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+  );
+}
+
+const START_TABS: TabId[] = ["overview", "cpu", "memory", "disk", "network", "processes", "gpu", "battery", "hardware"];
+
+export function Options() {
+  const { t, lang, setLang } = useI18n();
+  const st = useSettings();
+  const alerts = useAlertSettings();
+  const [autostart, setAutostartState] = useState(false);
+
+  // the tray menu can toggle autostart too: read it when the section opens
+  useEffect(() => {
+    void getAutostart().then(setAutostartState);
+  }, []);
+
+  const toggleAutostart = async (on: boolean) => {
+    setAutostartState(on);
+    try {
+      await setAutostart(on);
+    } catch {
+      setAutostartState(await getAutostart());
+    }
+  };
+
+  return (
+    <div className="options">
+      <section>
+        <h2 className="opt-group">{t("opt.general")}</h2>
+        <Setting label={t("settings.language")}>
+          <Segmented<Lang>
+            label={t("settings.language")}
+            value={lang}
+            onChange={setLang}
+            options={[
+              { id: "es", label: "Español" },
+              { id: "en", label: "English" },
+            ]}
+          />
+        </Setting>
+        <Setting label={t("settings.autostart")} hint={t("settings.autostartHint")}>
+          <Switch
+            label={t("settings.autostart")}
+            checked={autostart}
+            onChange={(v) => void toggleAutostart(v)}
+          />
+        </Setting>
+        <Setting label={t("opt.startTab")} hint={t("opt.startTabHint")}>
+          <select
+            className="opt-select"
+            aria-label={t("opt.startTab")}
+            value={st.startTab}
+            onChange={(e) => updateSettings({ startTab: e.target.value as TabId })}
+          >
+            {START_TABS.map((id) => (
+              <option key={id} value={id}>
+                {t(TITLES[id])}
+              </option>
+            ))}
+          </select>
+        </Setting>
+      </section>
+
+      <section>
+        <h2 className="opt-group">{t("opt.monitoring")}</h2>
+        <Setting label={t("opt.poll")} hint={t("opt.pollHint")}>
+          <select
+            className="opt-select"
+            aria-label={t("opt.poll")}
+            value={st.pollMs}
+            onChange={(e) => updateSettings({ pollMs: Number(e.target.value) })}
+          >
+            {POLL_CHOICES.map((ms) => (
+              <option key={ms} value={ms}>
+                {(ms / 1000).toLocaleString(lang)} s
+              </option>
+            ))}
+          </select>
+        </Setting>
+      </section>
+
+      <section>
+        <h2 className="opt-group">{t("opt.display")}</h2>
+        <Setting label={t("opt.heatmap")} hint={t("opt.heatmapHint")}>
+          <Switch
+            label={t("opt.heatmap")}
+            checked={st.heatmap}
+            onChange={(v) => updateSettings({ heatmap: v })}
+          />
+        </Setting>
+        <Setting label={t("opt.groupApps")} hint={t("opt.groupAppsHint")}>
+          <Switch
+            label={t("opt.groupApps")}
+            checked={st.groupApps}
+            onChange={(v) => updateSettings({ groupApps: v })}
+          />
+        </Setting>
+        <Setting label={t("cpu.coreView")}>
+          <Segmented
+            label={t("cpu.coreView")}
+            value={st.coreView}
+            onChange={(v) => updateSettings({ coreView: v })}
+            options={[
+              { id: "bars", label: t("cpu.viewBars") },
+              { id: "graphs", label: t("cpu.viewGraphs") },
+            ]}
+          />
+        </Setting>
+        <Setting label={t("proc.view")} hint={t("opt.treeHint")}>
+          <Segmented
+            label={t("proc.view")}
+            value={st.processTree ? "tree" : "list"}
+            onChange={(v) => updateSettings({ processTree: v === "tree" })}
+            options={[
+              { id: "list", label: t("proc.list") },
+              { id: "tree", label: t("proc.tree") },
+            ]}
+          />
+        </Setting>
+      </section>
+
+      <section>
+        <h2 className="opt-group">{t("alerts.title")}</h2>
+        <p className="opt-hint opt-group-hint">{t("alerts.desc")}</p>
+        <div className="opt-alerts">
+          <AlertRow
+            label="CPU"
+            rule={alerts.cpu}
+            onChange={(r) => saveAlertSettings({ ...alerts, cpu: r })}
+          />
+          <AlertRow
+            label="RAM"
+            rule={alerts.mem}
+            onChange={(r) => saveAlertSettings({ ...alerts, mem: r })}
+          />
+          <AlertRow
+            label={t("alerts.disk")}
+            rule={alerts.disk}
+            onChange={(r) => saveAlertSettings({ ...alerts, disk: r })}
+          />
+        </div>
+      </section>
+
+      <div className="opt-footer">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            resetSettings();
+            saveAlertSettings(DEFAULT_ALERTS);
+          }}
+        >
+          {t("opt.reset")}
+        </Button>
+        <span className="opt-hint">{t("opt.resetHint")}</span>
+      </div>
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import type { TabId } from "@/lib/tabs";
 import { openMainTab } from "@/lib/tauri";
 import type { ProcessSnapshot } from "@/lib/types";
+import { mainGpu } from "@/lib/gpu";
 
 const OPACITY_KEY = "resmonx.widget.opacity";
 const POS_KEY = "resmonx.widget.pos";
@@ -94,7 +95,7 @@ export function Widget() {
 
   const cpu = s?.cpu.usage ?? 0;
   const mem = s ? (s.memory.used / s.memory.total) * 100 : 0;
-  const gpu = s?.gpu?.utilization ?? 0;
+  const gpu = (s && mainGpu(s)?.utilization) ?? 0;
   const rx = s ? s.nics.reduce((a, n) => a + n.rx_bps, 0) : 0;
   const tx = s ? s.nics.reduce((a, n) => a + n.tx_bps, 0) : 0;
   const read = s ? s.processes.reduce((a, p) => a + p.read_bps, 0) : 0;
@@ -129,7 +130,7 @@ export function Widget() {
           <div className="wtiles">
             <Tile tab="cpu" title="CPU" value={`${cpu.toFixed(0)}%`} values={history.cpu} max={100} />
             <Tile tab="memory" title="RAM" value={`${mem.toFixed(0)}%`} values={history.mem} max={100} />
-            {s.gpu && (
+            {s.gpus.length > 0 && (
               <Tile tab="gpu" title="GPU" value={`${gpu.toFixed(0)}%`} values={history.gpu} max={100} />
             )}
             <Tile

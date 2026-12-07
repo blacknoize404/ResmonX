@@ -4,18 +4,15 @@ import { DiskCard } from "@/components/cards/resourceCards";
 import { MetricCard } from "@/components/cards/MetricCard";
 import { Sparkline } from "@/components/cards/Sparkline";
 import { DataTable } from "@/components/tables/DataTable";
-import { UsageBar } from "@/components/tables/UsageBar";
 import { ProcIcon } from "@/components/tables/ProcIcon";
 import { Subtabs } from "@/components/layout/Subtabs";
+import { OpenFiles } from "@/components/disk/OpenFiles";
+import { Storage } from "@/components/disk/Storage";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
-import type { DiskSnapshot, FileActivitySnapshot, ProcessSnapshot } from "@/lib/types";
+import type { FileActivitySnapshot, ProcessSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
-
-interface DiskRow extends DiskSnapshot {
-  usedPct: number;
-}
 
 interface FileRow extends FileActivitySnapshot {
   io: number;
@@ -27,8 +24,7 @@ interface DiskProc extends ProcessSnapshot {
 
 export function Disk({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
-  const [sub, setSub] = useState<"storage" | "files" | "proc">("storage");
-
+  const [sub, setSub] = useState<"storage" | "open" | "files" | "proc">("storage");
   const read = s.processes.reduce((a, p) => a + p.read_bps, 0);
   const write = s.processes.reduce((a, p) => a + p.write_bps, 0);
   const busiest = s.disks.reduce((m, d) => Math.max(m, d.active_pct), 0);
@@ -38,16 +34,6 @@ export function Disk({ snapshot: s, history }: ViewProps) {
   const procMaxWrite = Math.max(1, ...s.processes.map((p) => p.write_bps));
   const fileMaxRead = Math.max(1, ...s.file_activity.map((f) => f.read_bps));
   const fileMaxWrite = Math.max(1, ...s.file_activity.map((f) => f.write_bps));
-
-  // Storage rows enriched with used percentage.
-  const storageRows = useMemo<DiskRow[]>(
-    () =>
-      s.disks.map((d) => ({
-        ...d,
-        usedPct: d.total ? ((d.total - d.available) / d.total) * 100 : 0,
-      })),
-    [s.disks],
-  );
 
   // File activity pre-sorted by total I/O (computed, not a column).
   const fileRows = useMemo<FileRow[]>(
@@ -66,54 +52,6 @@ export function Disk({ snapshot: s, history }: ViewProps) {
         .map((p) => ({ ...p, io: p.read_bps + p.write_bps }))
         .sort((a, b) => b.io - a.io),
     [s.processes],
-  );
-
-  const storageColumns = useMemo<ColumnDef<DiskRow, any>[]>(
-    () => [
-      {
-        accessorKey: "mount",
-        header: t("col.drive"),
-        cell: ({ row }) =>
-          `${row.original.mount} ${row.original.name}${row.original.removable ? t("disk.removable") : ""}`,
-      },
-      { accessorKey: "fs", header: t("col.fs") },
-      {
-        accessorKey: "active_pct",
-        header: t("col.active"),
-        sortDescFirst: true,
-        meta: { num: true },
-        cell: ({ row }) => <UsageBar pct={row.original.active_pct} />,
-      },
-      {
-        accessorKey: "queue",
-        header: t("col.queue"),
-        sortDescFirst: true,
-        meta: { num: true },
-        cell: ({ row }) => row.original.queue.toFixed(2),
-      },
-      {
-        accessorKey: "available",
-        header: t("col.free"),
-        sortDescFirst: true,
-        meta: { num: true },
-        cell: ({ row }) => fmtBytes(row.original.available),
-      },
-      {
-        accessorKey: "total",
-        header: "Total",
-        sortDescFirst: true,
-        meta: { num: true },
-        cell: ({ row }) => fmtBytes(row.original.total),
-      },
-      {
-        accessorKey: "usedPct",
-        header: t("col.usage"),
-        sortDescFirst: true,
-        meta: { num: true },
-        cell: ({ row }) => <UsageBar pct={row.original.usedPct} />,
-      },
-    ],
-    [t],
   );
 
   const fileColumns = useMemo<ColumnDef<FileRow, any>[]>(
@@ -217,20 +155,15 @@ export function Disk({ snapshot: s, history }: ViewProps) {
         <Subtabs
           tabs={[
             { id: "storage", label: t("sub.storage") },
+            { id: "open", label: t("sub.openFiles") },
             { id: "files", label: t("sub.files") },
             { id: "proc", label: t("sub.processes") },
           ]}
           active={sub}
           onChange={setSub}
         />
-        {sub === "storage" && (
-          <DataTable
-            data={storageRows}
-            columns={storageColumns}
-            initialSorting={[{ id: "mount", desc: false }]}
-            getRowId={(r) => r.mount}
-          />
-        )}
+        {sub === "storage" && <Storage s={s} history={history} />}
+        {sub === "open" && <OpenFiles s={s} />}
         {sub === "files" &&
           (!s.etw ? (
             <div className="notice">{t("notice.etwDisk")}</div>

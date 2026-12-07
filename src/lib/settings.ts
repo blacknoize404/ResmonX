@@ -1,0 +1,68 @@
+// App preferences (persisted in localStorage, shared by the main window and the
+// widget). Language, autostart and alert thresholds keep their own stores.
+import { useSyncExternalStore } from "react";
+import type { TabId } from "@/lib/tabs";
+
+export interface Settings {
+  pollMs: number; // snapshot refresh interval
+  startTab: TabId; // section shown when the main window opens
+  coreView: "bars" | "graphs"; // CPU logical cores: load bars or mini graphs
+  processTree: boolean; // process tables grouped by parent
+  heatmap: boolean; // tinted numeric cells by intensity
+  groupApps: boolean; // sorted by name, process tables split into apps / background
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  pollMs: 1500,
+  startTab: "overview",
+  coreView: "bars",
+  processTree: false,
+  heatmap: true,
+  groupApps: true,
+};
+
+export const POLL_CHOICES = [1000, 1500, 2000, 3000, 5000];
+
+const KEY = "settings";
+const listeners = new Set<() => void>();
+let current = load();
+
+function load(): Settings {
+  try {
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+export function getSettings(): Settings {
+  return current;
+}
+
+export function updateSettings(patch: Partial<Settings>) {
+  current = { ...current, ...patch };
+  localStorage.setItem(KEY, JSON.stringify(current));
+  listeners.forEach((l) => l());
+}
+
+export function resetSettings() {
+  current = DEFAULT_SETTINGS;
+  localStorage.removeItem(KEY);
+  listeners.forEach((l) => l());
+}
+
+// the other window changed it
+window.addEventListener("storage", (e) => {
+  if (e.key !== KEY) return;
+  current = load();
+  listeners.forEach((l) => l());
+});
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => listeners.delete(l);
+}
+
+export function useSettings(): Settings {
+  return useSyncExternalStore(subscribe, getSettings);
+}

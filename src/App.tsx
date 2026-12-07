@@ -18,6 +18,9 @@ import { Network } from "@/components/views/Network";
 import { Processes } from "@/components/views/Processes";
 import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
+import { Hardware } from "@/components/views/Hardware";
+import { Options } from "@/components/views/Options";
+import { getSettings } from "@/lib/settings";
 import type { History, Snapshot } from "@/lib/types";
 
 function ViewSwitch({
@@ -46,13 +49,17 @@ function ViewSwitch({
       return <Gpu snapshot={snapshot} history={history} />;
     case "battery":
       return <Battery snapshot={snapshot} history={history} />;
+    case "hardware":
+      return <Hardware />;
+    case "options":
+      return <Options />;
     default:
       return null;
   }
 }
 
 export default function App() {
-  const [tab, setTab] = useState<TabId>("overview");
+  const [tab, setTab] = useState<TabId>(() => getSettings().startTab);
   const { snapshot, history } = useSnapshot();
   const { t, lang } = useI18n();
 

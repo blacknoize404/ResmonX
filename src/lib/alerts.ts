@@ -1,4 +1,5 @@
 // Threshold alert settings (persisted) and sustained-usage detection.
+import { useSyncExternalStore } from "react";
 
 export interface AlertRule {
   enabled: boolean;
@@ -32,8 +33,24 @@ export function loadAlertSettings(): AlertSettings {
   }
 }
 
+// shared by the topbar bell and the Options section
+const listeners = new Set<() => void>();
+let current = loadAlertSettings();
+
 export function saveAlertSettings(s: AlertSettings) {
+  current = s;
   localStorage.setItem(KEY, JSON.stringify(s));
+  listeners.forEach((l) => l());
+}
+
+export function useAlertSettings(): AlertSettings {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => current,
+  );
 }
 
 // Wall-clock based so it still works when the hidden window's timers are

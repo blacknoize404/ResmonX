@@ -2,15 +2,20 @@ import { useMemo, useState, type CSSProperties } from "react";
 import {
   flexRender,
   getCoreRowModel,
+  getExpandedRowModel,
   getSortedRowModel,
   useReactTable,
   type ColumnDef,
+  type ExpandedState,
+  type Row,
   type RowData,
   type SortingState,
 } from "@tanstack/react-table";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useProcessMenu } from "@/components/process/ProcessMenu";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/lib/i18n";
 import type { CtxTarget } from "@/lib/types";
 
 // Column meta: right-align, path ellipsis, and per-cell heatmap background.
@@ -32,6 +37,91 @@ interface DataTableProps<T> {
   // rows that map to a process target get the right-click actions menu
   rowTarget?: (row: T) => CtxTarget | null;
   getRowId?: (row: T, index: number) => string;
+  // tree mode: rows nest under the row whose id parentId returns (needs getRowId).
+  // Ignored while the filter has a query, so matches never hide inside a parent.
+  // sum: numeric fields a parent shows as its branch total (own + descendants).
+  tree?: { parentId: (row: T) => string | null; sum?: readonly (keyof T)[] };
+  // While sorted by `column`, split the rows under one heading per label; `of`
+  // gives a row's label index. A tree branch goes to the lowest index among its rows.
+  groups?: { column: string; of: (row: T) => number; labels: string[] };
+}
+
+// Splits rows into roots + a children map. A row whose parent is missing is a
+// root; rows only reachable through a cycle are promoted to roots too.
+function buildTree<T>(rows: T[], id: (r: T) => string, parentId: (r: T) => string | null) {
+  const ids = new Set(rows.map(id));
+  const children = new Map<string, T[]>();
+  const roots: T[] = [];
+  for (const r of rows) {
+    const p = parentId(r);
+    if (p && p !== id(r) && ids.has(p)) {
+      const list = children.get(p);
+      if (list) list.push(r);
+      else children.set(p, [r]);
+    } else roots.push(r);
+  }
+  const seen = new Set<string>();
+  const walk = (r: T) => {
+    seen.add(id(r));
+    for (const c of children.get(id(r)) ?? []) if (!seen.has(id(c))) walk(c);
+  };
+  roots.forEach(walk);
+  for (const r of rows) {
+    if (seen.has(id(r))) continue;
+    // cycle: break it here
+    for (const list of children.values()) {
+      const i = list.indexOf(r);
+      if (i >= 0) list.splice(i, 1);
+    }
+    roots.push(r);
+    walk(r);
+  }
+  return { roots, children };
+}
+
+// Replaces every row that has children with a copy whose `keys` hold the branch
+// total; counts maps those rows to how many processes the branch holds.
+function sumTree<T>(
+  roots: T[],
+  children: Map<string, T[]>,
+  id: (r: T) => string,
+  keys: readonly (keyof T)[],
+) {
+  const outChildren = new Map<string, T[]>();
+  const counts = new Map<string, number>();
+  const agg = (r: T): T => {
+    const kids = (children.get(id(r)) ?? []).map(agg);
+    if (!kids.length) return r;
+    const out = { ...r } as Record<keyof T, unknown>;
+    for (const k of keys) {
+      out[k] = kids.reduce((s, c) => s + (c[k] as number), r[k] as number);
+    }
+    outChildren.set(id(r), kids);
+    counts.set(id(r), kids.reduce((n, c) => n + (counts.get(id(c)) ?? 1), 1));
+    return out as T;
+  };
+  return { roots: roots.map(agg), children: outChildren, counts };
+}
+
+type GroupHead = { index: number; label: string; count: number };
+
+// The row model lists expanded children right after their parent, so a group
+// boundary only falls on depth-0 rows; each group keeps the sort order.
+function arrange<T>(rows: Row<T>[], groups?: DataTableProps<T>["groups"]): (Row<T> | GroupHead)[] {
+  if (!groups) return rows;
+  const branch = (r: Row<T>): number => Math.min(groups.of(r.original), ...r.subRows.map(branch));
+  const buckets = groups.labels.map(() => ({ roots: 0, rows: [] as Row<T>[] }));
+  let cur = 0;
+  for (const r of rows) {
+    if (r.depth === 0) {
+      cur = Math.max(0, Math.min(buckets.length - 1, branch(r)));
+      buckets[cur].roots++;
+    }
+    buckets[cur].rows.push(r);
+  }
+  return buckets.flatMap((b, index) =>
+    b.rows.length ? [{ index, label: groups.labels[index], count: b.roots }, ...b.rows] : [],
+  );
 }
 
 export function DataTable<T>({
@@ -41,10 +131,15 @@ export function DataTable<T>({
   filter,
   rowTarget,
   getRowId,
+  tree,
+  groups,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
+  // everything starts expanded; collapsing a branch is remembered by row id
+  const [expanded, setExpanded] = useState<ExpandedState>(true);
   const [query, setQuery] = useState("");
   const openMenu = useProcessMenu();
+  const { t } = useI18n();
 
   const filtered = useMemo(() => {
     if (!filter || !query.trim()) return data;
@@ -52,13 +147,25 @@ export function DataTable<T>({
     return data.filter((r) => filter.fn(r, q));
   }, [data, query, filter]);
 
+  const treeOn = !!tree && !!getRowId && !query.trim();
+  const shaped = useMemo(() => {
+    if (!treeOn || !tree || !getRowId) return null;
+    const id = (r: T) => getRowId(r, 0);
+    const { roots, children } = buildTree(filtered, id, tree.parentId);
+    if (!tree.sum?.length) return { roots, children, counts: null };
+    return sumTree(roots, children, id, tree.sum);
+  }, [treeOn, tree, getRowId, filtered]);
+
   const table = useReactTable({
-    data: filtered,
+    data: shaped ? shaped.roots : filtered,
     columns,
-    state: { sorting },
+    state: { sorting, expanded },
     onSortingChange: setSorting,
+    onExpandedChange: setExpanded,
+    getSubRows: shaped && getRowId ? (r) => shaped.children.get(getRowId(r, 0)) : undefined,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
+    getExpandedRowModel: getExpandedRowModel(),
     getRowId,
   });
 
@@ -112,16 +219,56 @@ export function DataTable<T>({
             ))}
           </thead>
           <tbody>
-            {table.getRowModel().rows.map((row) => {
-              const cells = row.getVisibleCells().map((cell) => {
+            {arrange(table.getRowModel().rows, groups && sorting[0]?.id === groups.column ? groups : undefined).map((item) => {
+              if (!("original" in item)) {
+                return (
+                  <tr key={`group-${item.index}`} className="group-row">
+                    <th scope="colgroup" colSpan={table.getVisibleLeafColumns().length}>
+                      {item.label}
+                      <span className="group-count">{item.count}</span>
+                    </th>
+                  </tr>
+                );
+              }
+              const row = item;
+              const cells = row.getVisibleCells().map((cell, ci) => {
                 const m = cell.column.columnDef.meta;
+                const content = flexRender(cell.column.columnDef.cell, cell.getContext());
                 return (
                   <td
                     key={cell.id}
                     className={cn(m?.num && "num", m?.path && "path")}
                     style={m?.cellStyle?.(row.original)}
                   >
-                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    {treeOn && ci === 0 ? (
+                      // indent by depth, with an expander when the row has children
+                      <span className="tree-cell" style={{ paddingLeft: row.depth * 16 }}>
+                        {row.getCanExpand() ? (
+                          <button
+                            type="button"
+                            className="tree-toggle"
+                            aria-expanded={row.getIsExpanded()}
+                            aria-label={t(row.getIsExpanded() ? "tree.collapse" : "tree.expand")}
+                            onClick={row.getToggleExpandedHandler()}
+                          >
+                            {row.getIsExpanded() ? <ChevronDown /> : <ChevronRight />}
+                          </button>
+                        ) : (
+                          <span className="tree-toggle" aria-hidden="true" />
+                        )}
+                        {content}
+                        {shaped?.counts?.has(row.id) && (
+                          <span
+                            className="tree-count"
+                            title={t("tree.count", { n: shaped.counts.get(row.id)! })}
+                          >
+                            {shaped.counts.get(row.id)}
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      content
+                    )}
                   </td>
                 );
               });

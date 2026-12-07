@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { BellIcon, BellOffIcon } from "lucide-react";
 import {
   isPermissionGranted,
@@ -10,10 +10,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { fmtBytes } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import {
-  loadAlertSettings,
   newTracker,
   saveAlertSettings,
   track,
+  useAlertSettings,
   type AlertRule,
   type AlertSettings,
 } from "@/lib/alerts";
@@ -31,7 +31,7 @@ function topBy(procs: ProcessSnapshot[], value: (p: ProcessSnapshot) => number) 
   return best;
 }
 
-function Row({
+export function AlertRow({
   label,
   rule,
   onChange,
@@ -73,13 +73,10 @@ function Row({
 // fires native Windows notifications on sustained high usage.
 export function AlertsButton({ snapshot: s }: { snapshot: Snapshot | null }) {
   const { t } = useI18n();
-  const [settings, setSettings] = useState<AlertSettings>(loadAlertSettings);
+  const settings = useAlertSettings();
   const trackers = useRef({ cpu: newTracker(), mem: newTracker(), disk: newTracker() });
 
-  const update = (next: AlertSettings) => {
-    setSettings(next);
-    saveAlertSettings(next);
-  };
+  const update = (next: AlertSettings) => saveAlertSettings(next);
 
   useEffect(() => {
     if (!s) return;
@@ -135,9 +132,9 @@ export function AlertsButton({ snapshot: s }: { snapshot: Snapshot | null }) {
         <div className="mb-1 text-sm font-semibold">{t("alerts.title")}</div>
         <p className="mb-3 text-xs text-muted-foreground">{t("alerts.desc")}</p>
         <div className="flex flex-col gap-2">
-          <Row label="CPU" rule={settings.cpu} onChange={(r) => update({ ...settings, cpu: r })} />
-          <Row label="RAM" rule={settings.mem} onChange={(r) => update({ ...settings, mem: r })} />
-          <Row
+          <AlertRow label="CPU" rule={settings.cpu} onChange={(r) => update({ ...settings, cpu: r })} />
+          <AlertRow label="RAM" rule={settings.mem} onChange={(r) => update({ ...settings, mem: r })} />
+          <AlertRow
             label={t("alerts.disk")}
             rule={settings.disk}
             onChange={(r) => update({ ...settings, disk: r })}
