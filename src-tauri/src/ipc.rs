@@ -61,6 +61,8 @@ enum Req {
     Eject(String),
     OpenFiles,
     CloseFile { pid: u32, path: String },
+    GetPriority(u32),
+    SetPriority { pid: u32, class: String },
     Shutdown,
 }
 
@@ -270,6 +272,12 @@ impl PipeClient {
     pub fn close_file(&self, pid: u32, path: String) -> Result<Value, String> {
         self.value(Req::CloseFile { pid, path })
     }
+    pub fn get_priority(&self, pid: u32) -> Result<Value, String> {
+        self.value(Req::GetPriority(pid))
+    }
+    pub fn set_priority(&self, pid: u32, class: String) -> Result<Value, String> {
+        self.value(Req::SetPriority { pid, class })
+    }
     // Ask the helper to exit so the updater can replace the locked .exe.
     pub fn shutdown(&self) -> Result<(), String> {
         self.action(Req::Shutdown)
@@ -312,6 +320,10 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         Req::CloseFile { pid, path } => Resp::Value(
             crate::monitor::handles::close_file(pid, &path).map(Value::from),
         ),
+        Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),
+        Req::SetPriority { pid, class } => {
+            Resp::Value(control::set_priority(pid, &class).map(Value::from))
+        }
         Req::Shutdown => Resp::Action(Ok(())),
     }
 }

@@ -2,18 +2,26 @@
 // same tests as Alt+Tab (visible, unowned, not a tool window, has a title, not
 // cloaked). Everything else is a background process. The elevated helper runs
 // on the user's desktop, so it sees the same windows as the UI.
-use std::collections::HashSet;
+use std::collections::HashMap;
 use windows::core::BOOL;
 use windows::Win32::Foundation::{HWND, LPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, GetClassNameW, GetWindow, GetWindowLongW,
-    GetWindowTextLengthW, GetWindowThreadProcessId, IsWindowVisible, GWL_EXSTYLE, GW_OWNER,
-    WS_EX_TOOLWINDOW,
+    GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindowVisible,
+    SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
 };
 
 // shell surfaces that are always visible but aren't apps (desktop, taskbar)
 const SHELL_CLASSES: [&str; 4] = ["Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"];
+
+/// An app's main window: the first one in Z order (the most recently active).
+#[derive(Clone, Copy)]
+pub struct AppWindow {
+    hwnd: isize,
+    /// Windows' own "Not responding" test: no message pumped for ~5 s
+    pub hung: bool,
+}
 
 fn class_name(hwnd: HWND) -> String {
     let mut buf = [0u16; 128];
@@ -76,29 +84,46 @@ unsafe extern "system" fn find_core(child: HWND, lp: LPARAM) -> BOOL {
 }
 
 unsafe extern "system" fn collect(hwnd: HWND, lp: LPARAM) -> BOOL {
-    let pids = unsafe { &mut *(lp.0 as *mut HashSet<u32>) };
+    let apps = unsafe { &mut *(lp.0 as *mut HashMap<u32, AppWindow>) };
     if is_app_window(hwnd) {
-        let pid = pid_of(hwnd);
+        let mut pid = pid_of(hwnd);
         if class_name(hwnd) == "ApplicationFrameWindow" {
             let mut ctx = Ctx { frame_pid: pid, found: 0 };
             unsafe {
                 let _ = EnumChildWindows(Some(hwnd), Some(find_core), LPARAM(&mut ctx as *mut _ as isize));
             }
-            if ctx.found != 0 {
-                pids.insert(ctx.found);
-            }
-        } else if pid != 0 {
-            pids.insert(pid);
+            pid = ctx.found;
+        }
+        if pid != 0 {
+            let hung = unsafe { IsHungAppWindow(hwnd).as_bool() };
+            apps.entry(pid).or_insert(AppWindow { hwnd: hwnd.0 as isize, hung });
         }
     }
     true.into()
 }
 
-/// PIDs that own at least one app window.
-pub fn app_pids() -> HashSet<u32> {
-    let mut pids = HashSet::new();
+/// Main app window per PID.
+pub fn app_windows() -> HashMap<u32, AppWindow> {
+    let mut apps = HashMap::new();
     unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut pids as *mut _ as isize));
+        let _ = EnumWindows(Some(collect), LPARAM(&mut apps as *mut _ as isize));
     }
-    pids
+    apps
+}
+
+/// Bring a process's main window to the front ("Switch to"), restoring it if
+/// minimized. Runs in the UI process: it is in the foreground right after the
+/// click, which is what lets Windows hand the focus over.
+pub fn activate(pid: u32) -> Result<(), String> {
+    let w = app_windows().get(&pid).copied().ok_or("el proceso no tiene ventana")?;
+    let hwnd = HWND(w.hwnd as *mut _);
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        if !SetForegroundWindow(hwnd).as_bool() {
+            return Err("Windows no permitió traer la ventana al frente".into());
+        }
+    }
+    Ok(())
 }

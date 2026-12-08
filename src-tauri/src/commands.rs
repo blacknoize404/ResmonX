@@ -185,6 +185,24 @@ pub async fn close_file_handle(
     }
 }
 
+// Priority class by name: realtime, high, above, normal, below, idle.
+#[tauri::command]
+pub fn get_priority(backend: State<Shared>, pid: u32) -> Result<Value, String> {
+    match &*backend.get() {
+        Backend::Local(_) => crate::monitor::control::get_priority(pid).map(Value::from),
+        Backend::Remote(c) => c.get_priority(pid),
+    }
+}
+
+/// Returns the class Windows applied (realtime can fall back to high).
+#[tauri::command]
+pub fn set_priority(backend: State<Shared>, pid: u32, class: String) -> Result<Value, String> {
+    match &*backend.get() {
+        Backend::Local(_) => crate::monitor::control::set_priority(pid, &class).map(Value::from),
+        Backend::Remote(c) => c.set_priority(pid, class),
+    }
+}
+
 // Static hardware inventory. Needs no elevation, so it always runs here in the
 // UI process instead of going through the helper.
 #[tauri::command]
@@ -199,4 +217,81 @@ pub fn shutdown_helper(backend: State<Shared>) {
     if let Backend::Remote(c) = &*backend.get() {
         let _ = c.shutdown();
     }
+}
+
+// ---------------------------------------------------------------------------
+// Commands that run in the window process, never in the helper: what they open
+// must not inherit admin rights, and focus can only be handed over by the
+// process the user just clicked.
+// ---------------------------------------------------------------------------
+
+/// "Switch to": bring the app window of `pid` to the front.
+#[tauri::command]
+pub fn switch_to_window(pid: u32) -> Result<(), String> {
+    crate::monitor::appwin::activate(pid)
+}
+
+/// Split a Run-dialog style line into program and arguments: a quoted program,
+/// a whole line that is an existing path (spaces and all), or the first word.
+fn split_command(cmd: &str) -> (String, String) {
+    if let Some(rest) = cmd.strip_prefix('"') {
+        if let Some(end) = rest.find('"') {
+            return (rest[..end].to_string(), rest[end + 1..].trim().to_string());
+        }
+    }
+    if std::path::Path::new(cmd).exists() {
+        return (cmd.to_string(), String::new());
+    }
+    match cmd.split_once(char::is_whitespace) {
+        Some((file, args)) => (file.to_string(), args.trim().to_string()),
+        None => (cmd.to_string(), String::new()),
+    }
+}
+
+/// "New task": open a program, document, folder or URL like the Run dialog,
+/// optionally as administrator (UAC). Err("cancelled") if the prompt is declined.
+#[tauri::command]
+pub async fn run_task(command: String, admin: bool) -> Result<(), String> {
+    use windows::core::PCWSTR;
+    use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let cmd = command.trim().to_string();
+    if cmd.is_empty() {
+        return Err("empty".into());
+    }
+    // off the async runtime and the UI thread: a UAC prompt blocks until answered
+    tauri::async_runtime::spawn_blocking(move || {
+        let (file, args) = split_command(&cmd);
+        let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+        let (file_w, args_w) = (wide(&file), wide(&args));
+        let verb_w = wide(if admin { "runas" } else { "open" });
+        unsafe {
+            // ShellExecuteEx may call into COM shell extensions
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let mut sei = SHELLEXECUTEINFOW {
+                cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+                // errors come back to us instead of as shell message boxes
+                fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+                lpVerb: PCWSTR(verb_w.as_ptr()),
+                lpFile: PCWSTR(file_w.as_ptr()),
+                lpParameters: if args.is_empty() { PCWSTR::null() } else { PCWSTR(args_w.as_ptr()) },
+                nShow: SW_SHOWNORMAL.0,
+                ..Default::default()
+            };
+            ShellExecuteExW(&mut sei).map_err(|e| {
+                // 1223 = the user declined the UAC prompt
+                if e.code().0 as u32 & 0xFFFF == 1223 {
+                    "cancelled".to_string()
+                } else {
+                    e.message().to_string()
+                }
+            })
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/tables/DataTable";
 import { ProcName } from "@/components/tables/ProcName";
+import { NewTaskButton } from "@/components/process/NewTask";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
@@ -77,6 +78,7 @@ export function Processes({ snapshot: s }: ViewProps) {
   return (
     <>
       <div className="section-head end">
+        <NewTaskButton />
         <ProcViewToggle tree={processTree} />
       </div>
       <DataTable
@@ -84,7 +86,8 @@ export function Processes({ snapshot: s }: ViewProps) {
         columns={columns}
         initialSorting={[{ id: "cpu", desc: true }]}
         filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
-        rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe })}
+        rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined })}
+        rowClass={(r) => (r.suspended ? "row-suspended" : undefined)}
         getRowId={(r) => String(r.pid)}
         tree={processTree ? TREE : undefined}
         groups={groupApps ? groups : undefined}

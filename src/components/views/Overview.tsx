@@ -10,6 +10,7 @@ import {
 } from "@/components/cards/resourceCards";
 import { DataTable } from "@/components/tables/DataTable";
 import { ProcName } from "@/components/tables/ProcName";
+import { NewTaskButton } from "@/components/process/NewTask";
 import { ServiceBadge } from "@/components/tables/ServiceBadge";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { fmtBytes, heat } from "@/lib/format";
@@ -140,7 +141,12 @@ export function Overview({ snapshot: s, history }: ViewProps) {
             active={sub}
             onChange={setSub}
           />
-          {sub === "proc" && <ProcViewToggle tree={processTree} />}
+          {sub === "proc" && (
+            <div className="subtabs-tools">
+              <NewTaskButton />
+              <ProcViewToggle tree={processTree} />
+            </div>
+          )}
         </div>
         {sub === "proc" && (
           <DataTable
@@ -148,7 +154,8 @@ export function Overview({ snapshot: s, history }: ViewProps) {
             columns={procColumns}
             initialSorting={[{ id: "cpu", desc: true }]}
             filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
-            rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe })}
+            rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined })}
+            rowClass={(r) => (r.suspended ? "row-suspended" : undefined)}
             getRowId={(r) => String(r.pid)}
             tree={processTree ? TREE : undefined}
             groups={groupApps ? groups : undefined}

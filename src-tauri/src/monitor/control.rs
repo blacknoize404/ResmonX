@@ -11,8 +11,11 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
     PROCESSENTRY32W, TH32CS_SNAPPROCESS, TH32CS_SNAPTHREAD, THREADENTRY32,
 };
 use windows::Win32::System::Threading::{
-    OpenProcess, OpenThread, ResumeThread, SuspendThread, TerminateProcess, PROCESS_TERMINATE,
-    THREAD_SUSPEND_RESUME,
+    GetPriorityClass, OpenProcess, OpenThread, ResumeThread, SetPriorityClass, SuspendThread,
+    TerminateProcess, ABOVE_NORMAL_PRIORITY_CLASS, BELOW_NORMAL_PRIORITY_CLASS,
+    HIGH_PRIORITY_CLASS, IDLE_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, PROCESS_CREATION_FLAGS,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_TERMINATE,
+    REALTIME_PRIORITY_CLASS, THREAD_SUSPEND_RESUME,
 };
 
 /// Child->parent map of all processes (Toolhelp).
@@ -126,6 +129,48 @@ pub fn suspend_process(pid: u32) -> Result<(), String> {
 
 pub fn resume_process(pid: u32) -> Result<(), String> {
     set_suspended(pid, false)
+}
+
+// Priority classes by the names the UI uses.
+const PRIORITIES: [(&str, PROCESS_CREATION_FLAGS); 6] = [
+    ("realtime", REALTIME_PRIORITY_CLASS),
+    ("high", HIGH_PRIORITY_CLASS),
+    ("above", ABOVE_NORMAL_PRIORITY_CLASS),
+    ("normal", NORMAL_PRIORITY_CLASS),
+    ("below", BELOW_NORMAL_PRIORITY_CLASS),
+    ("idle", IDLE_PRIORITY_CLASS),
+];
+
+/// Current priority class of a process, by name.
+pub fn get_priority(pid: u32) -> Result<String, String> {
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid)
+            .map_err(|e| format!("OpenProcess: {e}"))?;
+        let class = GetPriorityClass(h);
+        let _ = CloseHandle(h);
+        PRIORITIES
+            .iter()
+            .find(|(_, c)| c.0 == class)
+            .map(|(n, _)| n.to_string())
+            .ok_or_else(|| "prioridad desconocida".into())
+    }
+}
+
+/// Set the priority class and return the one Windows applied: without the
+/// "increase scheduling priority" privilege, realtime silently becomes high.
+pub fn set_priority(pid: u32, name: &str) -> Result<String, String> {
+    let (_, class) = PRIORITIES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .ok_or_else(|| format!("prioridad no válida: {name}"))?;
+    unsafe {
+        let h = OpenProcess(PROCESS_SET_INFORMATION, false, pid)
+            .map_err(|e| format!("OpenProcess: {e}"))?;
+        let r = SetPriorityClass(h, *class).map_err(|e| format!("SetPriorityClass: {e}"));
+        let _ = CloseHandle(h);
+        r?;
+    }
+    get_priority(pid)
 }
 
 // --------------------------------------------------------------------------

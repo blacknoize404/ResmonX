@@ -35,6 +35,9 @@ export interface ProcessSnapshot {
   write_bps: number;
   parent: number; // 0 = no (live) parent
   app: boolean; // owns an app window, or helps a same-exe process that does
+  window_pid: number; // process owning that app window (itself or an ancestor); 0 = none
+  hung: boolean; // its own window is not responding
+  suspended: boolean; // every thread suspended (by ResmonX, another tool or Windows)
 }
 
 export interface NicSnapshot {
@@ -217,6 +220,7 @@ export interface CtxTarget {
   name: string;
   exe: string;
   conn?: CtxConn;
+  windowPid?: number; // app window to switch to, when it has one
 }
 
 // ---- hardware inventory (get_hardware_info; mirrors monitor/hardware.rs) ----

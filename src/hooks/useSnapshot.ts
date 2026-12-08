@@ -2,9 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { getSnapshot } from "@/lib/tauri";
 import { useSettings } from "@/lib/settings";
 import { mainGpu } from "@/lib/gpu";
-import type { History, Snapshot } from "@/lib/types";
+import type { History, ProcessSnapshot, Snapshot } from "@/lib/types";
 
 const HISTORY_LEN = 120;
+
+// Last known state of every process, for code that only has a PID (the shared
+// right-click menu, opened from any table or the widget).
+let byPid = new Map<number, ProcessSnapshot>();
+export const lookupProcess = (pid: number) => byPid.get(pid);
 
 function push(arr: number[], v: number) {
   // first sample: fill the history so the sparkline is complete
@@ -47,6 +52,7 @@ export function useSnapshot() {
       try {
         const s = await getSnapshot();
         if (!alive) return;
+        byPid = new Map(s.processes.map((p) => [p.pid, p]));
         const h = historyRef.current;
         push(h.cpu, s.cpu.usage);
         s.cpu.per_core.forEach((u, i) => push((h.cores[i] ??= []), u));

@@ -1,4 +1,4 @@
-mod appwin;
+pub mod appwin;
 mod battery;
 pub mod control;
 mod cpufreq;
@@ -61,6 +61,13 @@ pub struct ProcessSnapshot {
     /// part of an app (Task Manager's "Apps" group): owns a visible window, or
     /// descends from a process of the same exe that does (browser helpers)
     app: bool,
+    /// PID owning the app window this process belongs to (itself or the
+    /// same-exe ancestor); 0 for background processes. "Switch to" targets it.
+    window_pid: u32,
+    /// its own app window is not responding
+    hung: bool,
+    /// every thread is suspended (by ResmonX, another tool or Windows)
+    suspended: bool,
 }
 
 #[derive(Serialize)]
@@ -244,10 +251,10 @@ impl MonitorState {
     // re-lists too (true): drives plugged in or removed show up
     inner.disks.refresh(true);
     inner.counters.collect();
-    let thread_map = threads::thread_counts();
+    let thread_map = threads::scan();
     // reliable working set by pid (sysinfo returns 0 for processes like vmmemWSL)
     let ws_map = procmem::working_sets();
-    let app_pids = appwin::app_pids();
+    let app_windows = appwin::app_windows();
 
     let cores = inner.sys.cpus().len().max(1);
     let names: HashMap<u32, String> = inner
@@ -324,24 +331,28 @@ impl MonitorState {
                 cpu: p.cpu_usage() / cores as f32,
                 memory,
                 virtual_memory: p.virtual_memory(),
-                threads: thread_map.get(&pid).copied().unwrap_or(0),
+                threads: thread_map.get(&pid).map(|t| t.count).unwrap_or(0),
+                suspended: thread_map.get(&pid).is_some_and(|t| t.suspended),
                 read_bps: (du.read_bytes as f64 / elapsed) as u64,
                 write_bps: (du.written_bytes as f64 / elapsed) as u64,
                 parent,
-                app: app_pids.contains(&pid),
+                app: app_windows.contains_key(&pid),
+                window_pid: if app_windows.contains_key(&pid) { pid } else { 0 },
+                hung: app_windows.get(&pid).is_some_and(|w| w.hung),
             }
         })
         .collect();
     // helpers of an app (same exe, below the windowed process) join its group
-    let info: HashMap<u32, (u32, String, bool)> =
-        processes.iter().map(|p| (p.pid, (p.parent, p.exe.clone(), p.app))).collect();
+    let info: HashMap<u32, (u32, String, u32)> =
+        processes.iter().map(|p| (p.pid, (p.parent, p.exe.clone(), p.window_pid))).collect();
     for p in processes.iter_mut().filter(|p| !p.app && !p.exe.is_empty()) {
         let mut cur = p.parent;
         for _ in 0..32 {
             match info.get(&cur) {
-                Some((parent, exe, app)) if *exe == p.exe => {
-                    if *app {
+                Some((parent, exe, window_pid)) if *exe == p.exe => {
+                    if *window_pid != 0 {
                         p.app = true;
+                        p.window_pid = *window_pid;
                         break;
                     }
                     cur = *parent;

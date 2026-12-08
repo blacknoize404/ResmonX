@@ -32,7 +32,9 @@ Sorting by name splits the table into **Apps** and **Background processes**, as 
 
 ### Process context menu
 
-Right-click any process row — in Overview, Processes, the Network tables or the floating widget — for: **end process**, **end process tree**, **suspend**, **resume**, **open file location**, and **copy**. Destructive actions ask for confirmation; failures surface as a toast without crashing the app.
+Right-click any process row — in Overview, Processes, the Network tables or the floating widget — for: **switch to** (brings an app's window to the front), **end process**, **end process tree**, **suspend** or **resume** (whichever applies), **priority** (a submenu from realtime to low, current one checked), **open file location**, and **copy**. Destructive actions and realtime priority ask for confirmation; failures surface as a toast without crashing the app.
+
+Process rows also show state: a **Suspended** tag and a dimmed row when every thread of the process is suspended — by ResmonX, another tool or Windows itself — and **Not responding** when an app's window hangs. **New task** (next to the list/tree switch) opens a program, folder, document or web address like Windows' Run dialog, optionally as administrator; it runs from the window process, so what it opens never inherits the helper's admin rights.
 
 ### Network control
 

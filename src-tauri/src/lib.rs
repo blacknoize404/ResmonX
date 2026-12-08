@@ -394,6 +394,10 @@ pub fn run() {
             get_elevate_on_start,
             set_elevate_on_start,
             updates_locked,
+            commands::get_priority,
+            commands::set_priority,
+            commands::switch_to_window,
+            commands::run_task,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

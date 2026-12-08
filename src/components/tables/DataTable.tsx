@@ -36,6 +36,8 @@ interface DataTableProps<T> {
   filter?: { placeholder: string; fn: (row: T, q: string) => boolean };
   // rows that map to a process target get the right-click actions menu
   rowTarget?: (row: T) => CtxTarget | null;
+  // extra class for a row's <tr>, for state such as a suspended process
+  rowClass?: (row: T) => string | undefined;
   getRowId?: (row: T, index: number) => string;
   // tree mode: rows nest under the row whose id parentId returns (needs getRowId).
   // Ignored while the filter has a query, so matches never hide inside a parent.
@@ -130,6 +132,7 @@ export function DataTable<T>({
   initialSorting,
   filter,
   rowTarget,
+  rowClass,
   getRowId,
   tree,
   groups,
@@ -276,7 +279,7 @@ export function DataTable<T>({
               return (
                 <tr
                   key={row.id}
-                  className={cn(target && "cursor-pointer")}
+                  className={cn(target && "cursor-pointer", rowClass?.(row.original))}
                   onContextMenu={
                     target
                       ? (e) => {

@@ -285,6 +285,42 @@
     font-family: var(--font-mono);
     font-weight: 400;
   }
+  /* suspended process: a tag by the name, the rest of the row dimmed */
+  .suspended-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--secondary);
+    color: var(--muted-foreground);
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .suspended-tag svg {
+    width: 11px;
+    height: 11px;
+  }
+  .rx-table tbody tr.row-suspended td:not(:first-child) {
+    opacity: 0.45;
+  }
+  /* "Not responding" next to a hung app's name */
+  .hung-tag {
+    font-size: 12px;
+  }
+  /* New task + view toggle beside the Overview subtabs */
+  .subtabs-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  /* New task dialog: run as administrator */
+  .task-admin {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
   /* processes with an app window */
   .app-mark {
     width: 14px;

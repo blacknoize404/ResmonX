@@ -30,6 +30,14 @@ export const getElevateOnStart = () => invoke<boolean>("get_elevate_on_start");
 export const setElevateOnStart = (enabled: boolean) => invoke("set_elevate_on_start", { enabled });
 // started with --no-updates: no update check, whatever Options says
 export const updatesLocked = () => invoke<boolean>("updates_locked");
+// priority class by name: realtime, high, above, normal, below, idle
+export type Priority = "realtime" | "high" | "above" | "normal" | "below" | "idle";
+export const getPriority = (pid: number) => invoke<Priority>("get_priority", { pid });
+// resolves to the class Windows applied (realtime can fall back to high)
+export const setPriority = (pid: number, cls: Priority) =>
+  invoke<Priority>("set_priority", { pid, class: cls });
+export const switchToWindow = (pid: number) => invoke("switch_to_window", { pid });
+export const runTask = (command: string, admin: boolean) => invoke("run_task", { command, admin });
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });
