@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { HardwareInfo, OpenFile, Snapshot } from "./types";
+import type { HardwareInfo, OpenFile, Snapshot, StartupItem } from "./types";
 
 // Typed wrappers around the backend commands (contract unchanged).
 export const getSnapshot = () => invoke<Snapshot>("get_snapshot");
@@ -44,6 +44,11 @@ export const saveBytes = (path: string, data: string) => invoke("save_bytes", { 
 // start, stop, restart, or a start type: auto, delayed, manual, disabled
 export const serviceControl = (name: string, action: string) =>
   invoke("service_control", { name, action });
+export const listStartup = () => invoke<StartupItem[]>("list_startup");
+export const setStartupEnabled = (id: string, enabled: boolean) =>
+  invoke("set_startup_enabled", { id, enabled });
+// removes the Run value, or sends the Startup folder file to the Recycle Bin
+export const removeStartupItem = (id: string) => invoke("remove_startup_item", { id });
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });

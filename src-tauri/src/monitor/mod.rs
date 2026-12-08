@@ -14,6 +14,7 @@ mod pdh;
 mod procinfo;
 mod procmem;
 mod services;
+pub mod startup;
 mod threads;
 
 use serde::Serialize;

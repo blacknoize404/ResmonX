@@ -107,6 +107,22 @@ export interface ServiceSnapshot {
   description: string;
 }
 
+export type StartupSource = "run_user" | "run_machine" | "run_machine32" | "folder_user" | "folder_machine";
+
+export interface StartupItem {
+  id: string; // "<source>|<name>"
+  source: StartupSource;
+  name: string; // registry value, or file name in the Startup folder
+  command: string;
+  target: string; // resolved executable, "" if unknown
+  location: string; // registry key or folder
+  enabled: boolean;
+  disabled_at: number | null; // unix seconds
+  description: string;
+  company: string;
+  exists: boolean; // false when the target is gone
+}
+
 export interface NetProcSnapshot {
   pid: number;
   name: string;

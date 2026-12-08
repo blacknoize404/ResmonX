@@ -8,6 +8,7 @@ export type TabId =
   | "network"
   | "processes"
   | "services"
+  | "startup"
   | "gpu"
   | "battery"
   | "hardware"
@@ -22,6 +23,7 @@ export const TITLES: Record<TabId, MsgKey> = {
   network: "tab.network",
   processes: "tab.processes",
   services: "tab.services",
+  startup: "tab.startup",
   gpu: "tab.gpu",
   battery: "tab.battery",
   hardware: "tab.hardware",

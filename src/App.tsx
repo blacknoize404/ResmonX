@@ -17,6 +17,7 @@ import { Disk } from "@/components/views/Disk";
 import { Network } from "@/components/views/Network";
 import { Processes } from "@/components/views/Processes";
 import { Services } from "@/components/views/Services";
+import { Startup } from "@/components/views/Startup";
 import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
 import { Hardware } from "@/components/views/Hardware";
@@ -48,6 +49,8 @@ function ViewSwitch({
       return <Processes snapshot={snapshot} history={history} />;
     case "services":
       return <Services snapshot={snapshot} history={history} />;
+    case "startup":
+      return <Startup />;
     case "gpu":
       return <Gpu snapshot={snapshot} history={history} />;
     case "battery":

@@ -220,6 +220,32 @@ pub async fn get_hardware_info() -> crate::monitor::hardware::HardwareInfo {
     crate::monitor::hardware::collect()
 }
 
+// Startup entries. Reading needs no elevation, so it runs here; changing a
+// machine-wide entry (HKLM, the common Startup folder) goes through the helper
+// when there is one, and the user-scope ones always run here.
+#[tauri::command]
+pub async fn list_startup() -> Vec<crate::monitor::startup::StartupItem> {
+    crate::monitor::startup::list()
+}
+
+#[tauri::command]
+pub fn set_startup_enabled(backend: State<Shared>, id: String, enabled: bool) -> Result<(), String> {
+    use crate::monitor::startup;
+    match &*backend.get() {
+        Backend::Remote(c) if startup::needs_admin(&id) => c.startup_set(id, enabled),
+        _ => startup::set_enabled(&id, enabled),
+    }
+}
+
+#[tauri::command]
+pub fn remove_startup_item(backend: State<Shared>, id: String) -> Result<(), String> {
+    use crate::monitor::startup;
+    match &*backend.get() {
+        Backend::Remote(c) if startup::needs_admin(&id) => c.startup_remove(id),
+        _ => startup::remove(&id),
+    }
+}
+
 // Shut down the elevated helper before an update installs, so it stops holding
 // the .exe open (the unelevated installer can't kill an elevated process).
 #[tauri::command]

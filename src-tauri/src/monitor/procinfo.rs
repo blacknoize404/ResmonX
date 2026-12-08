@@ -105,7 +105,7 @@ impl Cache {
     }
 }
 
-fn version_strings(path: &str) -> ExeInfo {
+pub(crate) fn version_strings(path: &str) -> ExeInfo {
     let p = wide(path);
     unsafe {
         let size = GetFileVersionInfoSizeW(PCWSTR(p.as_ptr()), None);

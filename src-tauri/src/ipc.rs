@@ -64,6 +64,8 @@ enum Req {
     GetPriority(u32),
     Service { name: String, action: String },
     SetPriority { pid: u32, class: String },
+    StartupSet { id: String, enabled: bool },
+    StartupRemove(String),
     Shutdown,
 }
 
@@ -282,6 +284,12 @@ impl PipeClient {
     pub fn set_priority(&self, pid: u32, class: String) -> Result<Value, String> {
         self.value(Req::SetPriority { pid, class })
     }
+    pub fn startup_set(&self, id: String, enabled: bool) -> Result<(), String> {
+        self.action(Req::StartupSet { id, enabled })
+    }
+    pub fn startup_remove(&self, id: String) -> Result<(), String> {
+        self.action(Req::StartupRemove(id))
+    }
     // Ask the helper to exit so the updater can replace the locked .exe.
     pub fn shutdown(&self) -> Result<(), String> {
         self.action(Req::Shutdown)
@@ -325,6 +333,8 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
             crate::monitor::handles::close_file(pid, &path).map(Value::from),
         ),
         Req::Service { name, action } => Resp::Action(state.service_control(&name, &action)),
+        Req::StartupSet { id, enabled } => Resp::Action(crate::monitor::startup::set_enabled(&id, enabled)),
+        Req::StartupRemove(id) => Resp::Action(crate::monitor::startup::remove(&id)),
         Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),
         Req::SetPriority { pid, class } => {
             Resp::Value(control::set_priority(pid, &class).map(Value::from))
