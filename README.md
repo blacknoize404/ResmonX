@@ -8,7 +8,7 @@ ResmonX polls the system every 1.5 s (adjustable in Options) and renders live CP
 
 ## Features
 
-Nine sections plus Options, each backed by a single snapshot pulled from the Rust backend. Most sections use a two-column layout: sticky summary cards on the left, detailed tables and grids on the right.
+Fourteen sections plus Options, each backed by a single snapshot pulled from the Rust backend. Most sections use a two-column layout: sticky summary cards on the left, detailed tables and grids on the right.
 
 - **Overview** — Summary cards for every resource plus a Task Manager–style process list (CPU, RAM, disk, network, threads) and a service list.
 - **CPU** — Global usage and *effective* frequency (measured via PDH, not just the base clock), the logical cores as load-colored bars or as mini history graphs, top processes by CPU, and the Windows service list with state badges.
@@ -20,6 +20,11 @@ Nine sections plus Options, each backed by a single snapshot pulled from the Rus
   - **Processes** — top processes by disk I/O.
 - **Network** — Summary throughput and connections, per-interface RX/TX, per-process network activity (ETW, listing every process so rows don't come and go between refreshes), active TCP connections, listening ports, and the active block rules. Process rows show the app's icon.
 - **Processes** — Sortable, filterable table of every process: description, user, threads, CPU %, RAM, virtual size, disk read/write per second, plus company, start time, path and command line from the **Columns** picker (your choice is remembered). The filter also matches description and user. Right-click for actions (see below). See [Process list and tree](#process-list-and-tree).
+- **Services** — Every Windows service with its state, start type and description. Start, stop and restart a service, or change its start type (automatic, delayed, manual, disabled).
+- **Startup** — The programs that run at sign-in, from the registry Run keys and the Startup folders. Enable or disable each one the way Task Manager does (`StartupApproved`), open its location, or remove it (Startup folder shortcuts go to the Recycle Bin). Entries whose program is gone are flagged; machine-wide entries need admin mode.
+- **Drivers** — Every kernel driver with its state, start type, file, description and company, which ones are loaded in memory and which point to a missing file; start, stop or change the start type (drivers Windows needs to boot stay locked). A **Devices** view shows the hardware as a tree by class, like Device Manager, with problem devices marked.
+- **History** — A log of processes started and ended (lifetime, exit code), TCP connections and listening ports opened and closed, sustained high CPU (over 30 % of the machine for 10 s), and Windows errors and warnings from the System and Application logs. With admin mode, ETW catches even processes that live a few milliseconds; without it, processes are found by comparing refreshes. Kept on disk (`%LOCALAPPDATA%ResmonXhistory.jsonl`, capped at 10 MB), filterable by category and text, and clearable.
+- **Statistics** — Minimum, average and maximum of CPU, memory, GPU, disk read/write and network down/up over the last 10 minutes, hour, day or week, each drawn as a min–max band with the average on top; hover for any point's values. Data is kept for 7 days in `%LOCALAPPDATA%ResmonXstats.jsonl`; time ResmonX wasn't running stays blank.
 - **GPU** — Every adapter, integrated graphics included: usage by engine, dedicated and shared memory, and the processes using it, for any vendor. On NVIDIA cards it adds core/memory clocks, temperature, power draw and performance state (P-state).
 - **Battery** — Charge level and state, power draw with a sparkline, estimated time remaining, health (full-charge vs. design capacity), capacity, voltage and Windows battery saver. *(Desktops without a battery show a notice.)*
 - **System** — A hardware spec sheet: computer and motherboard model, BIOS, Windows version and uptime; processor (socket, cores, base clock, caches); memory slots and every RAM module (size, type, speed, manufacturer, part number); graphics adapters with driver version; disks; and network adapters. **Copy specs** puts it all on the clipboard as plain text, and **Save PDF** / **Save image** export it as a branded spec sheet: white paper in the app's colors and type, the logo and name in a header band, the logo's ECG line as a watermark. The PDF is printed by WebView2 itself, so its text stays selectable.
@@ -29,6 +34,14 @@ Nine sections plus Options, each backed by a single snapshot pulled from the Rus
 The process tables in Overview and Processes switch between a flat **list** and a **tree** where each process hangs under the one that started it. In the tree, a parent row shows the **total of its branch** (RAM, CPU, disk, threads…), with a badge counting how many processes it adds up, so a browser's twenty helper processes read as one number.
 
 Sorting by name splits the table into **Apps** and **Background processes**, as Task Manager does. A process counts as an app when it owns a visible window (the same rules as Alt+Tab), along with helper processes of the same executable below it; app rows carry a small window mark in every sort order. The split can be turned off in Options.
+
+### Process details
+
+**Details** in the right-click menu, or a double-click on any process row, opens a side panel for that process: live CPU, memory and disk graphs, its path, command line, parent, user and start time, and tabs for its loaded modules (DLLs), open files, network connections and child processes. The panel stays readable after the process exits.
+
+### Tables
+
+Every table sorts and filters; most add a **Columns** picker, and an **export** button that saves the visible columns of the filtered rows to a CSV file (Excel-ready, with your locale's separator). Drag a column's edge to resize it, double-click it to reset; widths are remembered. Text cut off by a narrow column scrolls into view on hover. New processes are highlighted for a few seconds and ended ones linger struck through before leaving (can be turned off in Options).
 
 ### Process context menu
 
@@ -84,7 +97,7 @@ The prompt can wait until you need it: turn off **Ask for admin rights at startu
   - [`netstat2`](https://crates.io/crates/netstat2) — TCP/UDP connection table.
   - [`nvml-wrapper`](https://crates.io/crates/nvml-wrapper) — NVIDIA-only GPU extras (clocks, temperature, power).
   - [`ferrisetw`](https://crates.io/crates/ferrisetw) — ETW session for per-process network and per-file disk I/O.
-  - [`windows`](https://crates.io/crates/windows) — PDH counters (CPU frequency, memory, per-volume and per-physical-disk counters, GPU engines and memory), DXGI (graphics adapters), Windows services (SCM), process/thread control, Toolhelp snapshots, the system handle table (open files), battery and storage IOCTLs (disk models, partition tables), SMBIOS (board, BIOS, RAM modules), Plug and Play (drive eject), window enumeration (apps vs. background), named pipes, the Windows Filtering Platform (block rules) and IP Helper (closing TCP connections).
+  - [`windows`](https://crates.io/crates/windows) — PDH counters (CPU frequency, memory, per-volume and per-physical-disk counters, GPU engines and memory), DXGI (graphics adapters), Windows services (SCM), process/thread control, Toolhelp snapshots, SetupAPI (device tree), the Event Log, the system handle table (open files), battery and storage IOCTLs (disk models, partition tables), SMBIOS (board, BIOS, RAM modules), Plug and Play (drive eject), window enumeration (apps vs. background), named pipes, the Windows Filtering Platform (block rules) and IP Helper (closing TCP connections).
 - **Frontend:** [React](https://react.dev) + [Vite](https://vitejs.dev), [Tailwind CSS](https://tailwindcss.com) v4, [shadcn/ui](https://ui.shadcn.com) (Radix primitives) and [TanStack Table](https://tanstack.com/table). Charts (sparklines, donut) are hand-rendered inline SVG. Uses the Tauri opener, clipboard-manager, updater, process, notification and autostart plugins.
 
 ## How it works
@@ -129,10 +142,18 @@ resmonx/
     │       ├── battery.rs    # battery status (IOCTLs)
     │       ├── net.rs        # TCP/UDP connections (netstat2)
     │       ├── services.rs   # Windows services (SCM)
-    │       ├── threads.rs    # per-process thread counts (Toolhelp)
+    │       ├── startup.rs    # sign-in programs (Run keys, Startup folders)
+    │       ├── drivers.rs    # kernel drivers (SCM + loaded images)
+    │       ├── devices.rs    # device tree (SetupAPI)
+    │       ├── modules.rs    # loaded DLLs per process
+    │       ├── procinfo.rs   # process owner, exe description / company
+    │       ├── history.rs    # History log (JSONL on disk)
+    │       ├── eventlog.rs   # Windows errors / warnings (Event Log)
+    │       ├── stats.rs      # long-range min / avg / max (JSONL on disk)
+    │       ├── threads.rs    # thread counts, suspended state (NtQuerySystemInformation)
     │       ├── procmem.rs    # working sets of protected processes
     │       ├── icons.rs      # exe icon extraction
-    │       ├── etw.rs        # ETW: per-process net, per-file disk I/O
+    │       ├── etw.rs        # ETW: per-process net, per-file disk I/O, process start / stop
     │       ├── firewall.rs   # per-app / per-IP block rules (WFP)
     │       └── control.rs    # kill / suspend / resume, close TCP connection
     ├── Cargo.toml
@@ -172,4 +193,4 @@ Produces a standalone `resmonx.exe` plus MSI and NSIS installers under `src-taur
 - **No bandwidth limiting.** Rate limiting means holding packets back, which only a kernel-mode driver can do; ResmonX blocks or allows, it does not throttle.
 - Closing a single connection is **IPv4-only** — Windows ships no public IPv6 counterpart to `SetTcpEntry`. Block rules do cover IPv6.
 - Block rules **do not survive a restart** of the app, by design.
-- Not yet implemented from resmon's feature set: TCP latency / packet loss per connection, and loaded modules per process (open files are covered by **In use**).
+- Not yet implemented from resmon's feature set: TCP latency / packet loss per connection.
