@@ -5,7 +5,7 @@ use crate::monitor::MonitorState;
 use serde::Serialize;
 use serde_json::Value;
 use std::sync::{RwLock, RwLockReadGuard};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 pub enum Backend {
     Local(MonitorState),
@@ -30,6 +30,22 @@ impl Shared {
     fn elevated(&self) -> bool {
         matches!(&*self.get(), Backend::Remote(_)) || ipc::is_elevated()
     }
+}
+
+/// Runs `f` on the blocking pool. Tauri runs a sync command on the window's
+/// thread, so a slow one (a helper round trip queued behind a handle walk, an
+/// eject, a service stop) used to freeze the whole UI; here it only waits.
+async fn run<R: Send + 'static>(
+    app: AppHandle,
+    f: impl FnOnce(&Backend) -> R + Send + 'static,
+) -> Result<R, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let shared = app.state::<Shared>();
+        let guard = shared.get();
+        f(&guard)
+    })
+    .await
+    .map_err(|e| e.to_string())
 }
 
 #[derive(Serialize)]
@@ -65,196 +81,263 @@ pub async fn elevate(backend: State<'_, Shared>) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn get_snapshot(backend: State<Shared>) -> Value {
-    match &*backend.get() {
-        Backend::Local(s) => serde_json::to_value(s.snapshot()).unwrap_or(Value::Null),
-        Backend::Remote(c) => c.snapshot(),
-    }
+pub async fn get_snapshot(app: AppHandle) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(s) => serde_json::to_value(s.snapshot()).unwrap_or(Value::Null),
+            Backend::Remote(c) => c.snapshot(),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn kill_process(backend: State<Shared>, pid: u32) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::kill_process(pid),
-        Backend::Remote(c) => c.kill(pid),
-    }
+pub async fn kill_process(app: AppHandle, pid: u32) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::kill_process(pid),
+            Backend::Remote(c) => c.kill(pid),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn kill_process_tree(backend: State<Shared>, pid: u32) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::kill_process_tree(pid),
-        Backend::Remote(c) => c.kill_tree(pid),
-    }
+pub async fn kill_process_tree(app: AppHandle, pid: u32) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::kill_process_tree(pid),
+            Backend::Remote(c) => c.kill_tree(pid),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn suspend_process(backend: State<Shared>, pid: u32) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::suspend_process(pid),
-        Backend::Remote(c) => c.suspend(pid),
-    }
+pub async fn suspend_process(app: AppHandle, pid: u32) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::suspend_process(pid),
+            Backend::Remote(c) => c.suspend(pid),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn resume_process(backend: State<Shared>, pid: u32) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::resume_process(pid),
-        Backend::Remote(c) => c.resume(pid),
-    }
+pub async fn resume_process(app: AppHandle, pid: u32) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::resume_process(pid),
+            Backend::Remote(c) => c.resume(pid),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn close_connection(
-    backend: State<Shared>,
-    pid: u32,
-    local: String,
-    remote: String,
-) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::close_connection(pid, &local, &remote),
-        Backend::Remote(c) => c.close_conn(pid, local, remote),
-    }
+pub async fn close_connection(app: AppHandle, pid: u32, local: String, remote: String) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::close_connection(pid, &local, &remote),
+            Backend::Remote(c) => c.close_conn(pid, local, remote),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn block_process_net(
-    backend: State<Shared>,
-    pid: u32,
-    exe: String,
-    label: String,
-) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::firewall::block_process(pid, &exe, &label),
-        Backend::Remote(c) => c.block_process(pid, exe, label),
-    }
+pub async fn block_process_net(app: AppHandle, pid: u32, exe: String, label: String) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::firewall::block_process(pid, &exe, &label),
+            Backend::Remote(c) => c.block_process(pid, exe, label),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn block_remote_ip(backend: State<Shared>, ip: String) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::firewall::block_ip(&ip),
-        Backend::Remote(c) => c.block_ip(ip),
-    }
+pub async fn block_remote_ip(app: AppHandle, ip: String) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::firewall::block_ip(&ip),
+            Backend::Remote(c) => c.block_ip(ip),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn remove_firewall_rule(backend: State<Shared>, id: u64) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::firewall::unblock(id),
-        Backend::Remote(c) => c.unblock(id),
-    }
+pub async fn remove_firewall_rule(app: AppHandle, id: u64) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::firewall::unblock(id),
+            Backend::Remote(c) => c.unblock(id),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub fn get_icon(backend: State<Shared>, path: String) -> Option<String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::icons::get_icon(path),
-        Backend::Remote(c) => c.icon(path),
-    }
+pub async fn get_icon(app: AppHandle, path: String) -> Result<Option<String>, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::icons::get_icon(path),
+            Backend::Remote(c) => c.icon(path),
+        }
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn eject_drive(backend: State<Shared>, mount: String) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::eject::eject(&mount),
-        Backend::Remote(c) => c.eject(mount),
-    }
+pub async fn eject_drive(app: AppHandle, mount: String) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::eject::eject(&mount),
+            Backend::Remote(c) => c.eject(mount),
+        }
+    })
+    .await?
 }
 
 // On demand, not in the snapshot: walking every handle in the system is too
 // heavy for each poll. Runs off the main thread (async command).
 #[tauri::command]
-pub async fn list_open_files(backend: State<'_, Shared>) -> Result<Value, String> {
-    match &*backend.get() {
-        Backend::Local(_) => serde_json::to_value(crate::monitor::handles::open_files())
-            .map_err(|e| e.to_string()),
-        Backend::Remote(c) => c.open_files(),
-    }
+pub async fn list_open_files(app: AppHandle) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => serde_json::to_value(crate::monitor::handles::open_files())
+                .map_err(|e| e.to_string()),
+            Backend::Remote(c) => c.open_files(),
+        }
+    })
+    .await?
 }
 
 // Modules loaded by one process, for the detail panel. Through the helper when
 // there is one: other users' processes refuse an unelevated caller.
 #[tauri::command]
-pub async fn list_modules(backend: State<'_, Shared>, pid: u32) -> Result<Value, String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::modules::modules(pid)
-            .and_then(|m| serde_json::to_value(m).map_err(|e| e.to_string())),
-        Backend::Remote(c) => c.modules(pid),
-    }
+pub async fn list_modules(app: AppHandle, pid: u32) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::modules::modules(pid)
+                .and_then(|m| serde_json::to_value(m).map_err(|e| e.to_string())),
+            Backend::Remote(c) => c.modules(pid),
+        }
+    })
+    .await?
+}
+
+// Kernel drivers; the helper sees load addresses and serviceless images
+#[tauri::command]
+pub async fn list_drivers(app: AppHandle) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => serde_json::to_value(crate::monitor::drivers::list()).map_err(|e| e.to_string()),
+            Backend::Remote(c) => c.drivers(),
+        }
+    })
+    .await?
 }
 
 #[tauri::command]
-pub async fn close_file_handle(
-    backend: State<'_, Shared>,
-    pid: u32,
-    path: String,
-) -> Result<Value, String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::handles::close_file(pid, &path).map(Value::from),
-        Backend::Remote(c) => c.close_file(pid, path),
-    }
+pub async fn close_file_handle(app: AppHandle, pid: u32, path: String) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::handles::close_file(pid, &path).map(Value::from),
+            Backend::Remote(c) => c.close_file(pid, path),
+        }
+    })
+    .await?
 }
 
 /// Service action: start, stop, restart, or a start type (auto, delayed,
 /// manual, disabled).
 #[tauri::command]
-pub fn service_control(backend: State<Shared>, name: String, action: String) -> Result<(), String> {
-    match &*backend.get() {
-        Backend::Local(s) => s.service_control(&name, &action),
-        Backend::Remote(c) => c.service(name, action),
-    }
+pub async fn service_control(app: AppHandle, name: String, action: String) -> Result<(), String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(s) => s.service_control(&name, &action),
+            Backend::Remote(c) => c.service(name, action),
+        }
+    })
+    .await?
 }
 
 // Priority class by name: realtime, high, above, normal, below, idle.
 #[tauri::command]
-pub fn get_priority(backend: State<Shared>, pid: u32) -> Result<Value, String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::get_priority(pid).map(Value::from),
-        Backend::Remote(c) => c.get_priority(pid),
-    }
+pub async fn get_priority(app: AppHandle, pid: u32) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::get_priority(pid).map(Value::from),
+            Backend::Remote(c) => c.get_priority(pid),
+        }
+    })
+    .await?
 }
 
 /// Returns the class Windows applied (realtime can fall back to high).
 #[tauri::command]
-pub fn set_priority(backend: State<Shared>, pid: u32, class: String) -> Result<Value, String> {
-    match &*backend.get() {
-        Backend::Local(_) => crate::monitor::control::set_priority(pid, &class).map(Value::from),
-        Backend::Remote(c) => c.set_priority(pid, class),
-    }
+pub async fn set_priority(app: AppHandle, pid: u32, class: String) -> Result<Value, String> {
+    run(app, move |backend| {
+        match backend {
+            Backend::Local(_) => crate::monitor::control::set_priority(pid, &class).map(Value::from),
+            Backend::Remote(c) => c.set_priority(pid, class),
+        }
+    })
+    .await?
 }
 
 // Static hardware inventory. Needs no elevation, so it always runs here in the
 // UI process instead of going through the helper.
 #[tauri::command]
-pub async fn get_hardware_info() -> crate::monitor::hardware::HardwareInfo {
-    crate::monitor::hardware::collect()
+pub async fn get_hardware_info() -> Result<crate::monitor::hardware::HardwareInfo, String> {
+    tauri::async_runtime::spawn_blocking(crate::monitor::hardware::collect)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 // Startup entries. Reading needs no elevation, so it runs here; changing a
 // machine-wide entry (HKLM, the common Startup folder) goes through the helper
 // when there is one, and the user-scope ones always run here.
+// Present devices for the Drivers section's device tree; no elevation needed.
 #[tauri::command]
-pub async fn list_startup() -> Vec<crate::monitor::startup::StartupItem> {
-    crate::monitor::startup::list()
+pub async fn list_devices() -> Result<Vec<crate::monitor::devices::DeviceInfo>, String> {
+    tauri::async_runtime::spawn_blocking(crate::monitor::devices::list)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn set_startup_enabled(backend: State<Shared>, id: String, enabled: bool) -> Result<(), String> {
-    use crate::monitor::startup;
-    match &*backend.get() {
-        Backend::Remote(c) if startup::needs_admin(&id) => c.startup_set(id, enabled),
-        _ => startup::set_enabled(&id, enabled),
-    }
+pub async fn list_startup() -> Result<Vec<crate::monitor::startup::StartupItem>, String> {
+    tauri::async_runtime::spawn_blocking(crate::monitor::startup::list)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn remove_startup_item(backend: State<Shared>, id: String) -> Result<(), String> {
-    use crate::monitor::startup;
-    match &*backend.get() {
-        Backend::Remote(c) if startup::needs_admin(&id) => c.startup_remove(id),
-        _ => startup::remove(&id),
-    }
+pub async fn set_startup_enabled(app: AppHandle, id: String, enabled: bool) -> Result<(), String> {
+    run(app, move |backend| {
+        use crate::monitor::startup;
+        match backend {
+            Backend::Remote(c) if startup::needs_admin(&id) => c.startup_set(id, enabled),
+            _ => startup::set_enabled(&id, enabled),
+        }
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn remove_startup_item(app: AppHandle, id: String) -> Result<(), String> {
+    run(app, move |backend| {
+        use crate::monitor::startup;
+        match backend {
+            Backend::Remote(c) if startup::needs_admin(&id) => c.startup_remove(id),
+            _ => startup::remove(&id),
+        }
+    })
+    .await?
 }
 
 // Shut down the elevated helper before an update installs, so it stops holding

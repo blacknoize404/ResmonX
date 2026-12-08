@@ -49,7 +49,11 @@ export function useSnapshot() {
 
   useEffect(() => {
     let alive = true;
+    // a slow tick (the helper busy with a long request) must not stack up more
+    let inFlight = false;
     const tick = async () => {
+      if (inFlight) return;
+      inFlight = true;
       try {
         const s = await getSnapshot();
         if (!alive) return;
@@ -74,6 +78,8 @@ export function useSnapshot() {
         setSnapshot(s);
       } catch (e) {
         console.error("snapshot error", e);
+      } finally {
+        inFlight = false;
       }
     };
     tick();

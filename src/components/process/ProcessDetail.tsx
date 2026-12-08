@@ -13,6 +13,7 @@ import { fmtBytes } from "@/lib/format";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { listModules, listOpenFiles, revealItemInDir, writeText } from "@/lib/tauri";
 import type { Connection, ModuleInfo, ProcessSnapshot, Snapshot } from "@/lib/types";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { HISTORY_LEN } from "@/hooks/useSnapshot";
 
 type Tab = "modules" | "files" | "conns" | "children";
@@ -237,7 +238,7 @@ function Modules({ pid }: { pid: number }) {
   );
   if (error)
     return <div className="notice">{t(elevated ? "detail.modulesDenied" : "detail.modulesNeedAdmin", { e: error })}</div>;
-  if (!data) return <div className="notice">{t("files.loading")}</div>;
+  if (!data) return <TableSkeleton cols={4} rows={8} />;
   return (
     <>
       <Toolbar busy={busy} run={() => void run()} hint={t("detail.modulesCount", { n: data.length })} />
@@ -272,7 +273,7 @@ function Files({ pid }: { pid: number }) {
     [t],
   );
   if (error) return <div className="notice">{t("files.error", { e: error })}</div>;
-  if (!data) return <div className="notice">{t("files.loading")}</div>;
+  if (!data) return <TableSkeleton cols={1} rows={8} toolbar={false} />;
   return (
     <>
       <Toolbar busy={busy} run={() => void run()} hint={t("detail.filesHint")} />

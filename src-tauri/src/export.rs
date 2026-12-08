@@ -60,7 +60,7 @@ pub async fn export_pdf(window: tauri::WebviewWindow, path: String) -> Result<()
 
 /// Write base64-encoded bytes (an image the page rendered) to `path`.
 #[tauri::command]
-pub fn save_bytes(path: String, data: String) -> Result<(), String> {
+pub async fn save_bytes(path: String, data: String) -> Result<(), String> {
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(data)
         .map_err(|e| e.to_string())?;

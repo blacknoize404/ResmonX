@@ -33,14 +33,14 @@ pub struct ServiceSnapshot {
 }
 
 #[derive(Clone, Default)]
-struct Config {
-    start_type: String,
-    path: String,
-    description: String,
+pub(crate) struct Config {
+    pub(crate) start_type: String,
+    pub(crate) path: String,
+    pub(crate) description: String,
 }
 
 // stable codes; the frontend translates them for display
-fn state_str(state: u32) -> String {
+pub(crate) fn state_str(state: u32) -> String {
     match state {
         1 => "stopped",
         2 => "starting",
@@ -151,15 +151,30 @@ fn read_config(scm: SC_HANDLE, name: &str) -> Option<Config> {
     }
 }
 
-struct Entry {
-    name: String,
-    display: String,
-    pid: u32,
-    state: u32,
+pub(crate) struct Entry {
+    pub(crate) name: String,
+    pub(crate) display: String,
+    pub(crate) pid: u32,
+    pub(crate) state: u32,
+    /// SERVICE_KERNEL_DRIVER, SERVICE_FILE_SYSTEM_DRIVER, SERVICE_WIN32_*…
+    pub(crate) kind: u32,
 }
 
 /// Every Win32 service with its state (one SCM call).
 fn enumerate() -> Vec<Entry> {
+    enumerate_kind(SERVICE_WIN32)
+}
+
+/// Configuration of several services, one SCM connection for all.
+pub(crate) fn read_configs(names: &[&str]) -> Vec<Option<Config>> {
+    let Some(scm) = (unsafe { OpenSCManagerW(None, None, SC_MANAGER_CONNECT) }).ok().map(Sc) else {
+        return names.iter().map(|_| None).collect();
+    };
+    names.iter().map(|n| read_config(scm.0, n)).collect()
+}
+
+/// Every service of `kind` (SERVICE_WIN32, SERVICE_DRIVER…) with its state.
+pub(crate) fn enumerate_kind(kind: windows::Win32::System::Services::ENUM_SERVICE_TYPE) -> Vec<Entry> {
     unsafe {
         let Ok(scm) = OpenSCManagerW(None, None, SC_MANAGER_ENUMERATE_SERVICE) else {
             return Vec::new();
@@ -172,7 +187,7 @@ fn enumerate() -> Vec<Entry> {
         let _ = EnumServicesStatusExW(
             scm.0,
             SC_ENUM_PROCESS_INFO,
-            SERVICE_WIN32,
+            kind,
             SERVICE_STATE_ALL,
             None,
             &mut needed,
@@ -185,7 +200,7 @@ fn enumerate() -> Vec<Entry> {
         if EnumServicesStatusExW(
             scm.0,
             SC_ENUM_PROCESS_INFO,
-            SERVICE_WIN32,
+            kind,
             SERVICE_STATE_ALL,
             Some(&mut buf),
             &mut needed,
@@ -204,6 +219,7 @@ fn enumerate() -> Vec<Entry> {
                 display: e.lpDisplayName.to_string().unwrap_or_default(),
                 pid: e.ServiceStatusProcess.dwProcessId,
                 state: e.ServiceStatusProcess.dwCurrentState.0,
+                kind: e.ServiceStatusProcess.dwServiceType.0,
             })
             .collect()
     }

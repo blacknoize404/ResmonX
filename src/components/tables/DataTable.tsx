@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -24,6 +24,7 @@ import { updateSettings, useSettings } from "@/lib/settings";
 import { csvName, saveCsv, toCsv } from "@/lib/csv";
 import { revealItemInDir } from "@/lib/tauri";
 import { ColumnPicker } from "./ColumnPicker";
+import { ColResizer, useColumnWidths, useMarquee } from "./colResize";
 import type { CtxTarget } from "@/lib/types";
 
 // Column meta: right-align, path ellipsis, and per-cell heatmap background.
@@ -54,7 +55,8 @@ interface DataTableProps<T> {
   // tree mode: rows nest under the row whose id parentId returns (needs getRowId).
   // Ignored while the filter has a query, so matches never hide inside a parent.
   // sum: numeric fields a parent shows as its branch total (own + descendants).
-  tree?: { parentId: (row: T) => string | null; sum?: readonly (keyof T)[] };
+  // collapsed: branches start closed (Device Manager style) instead of open.
+  tree?: { parentId: (row: T) => string | null; sum?: readonly (keyof T)[]; collapsed?: boolean };
   // While sorted by `column`, split the rows under one heading per label; `of`
   // gives a row's label index. A tree branch goes to the lowest index among its rows.
   groups?: { column: string; of: (row: T) => number; labels: string[] };
@@ -162,10 +164,21 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   // everything starts expanded; collapsing a branch is remembered by row id
-  const [expanded, setExpanded] = useState<ExpandedState>(true);
+  const [expanded, setExpanded] = useState<ExpandedState>(tree?.collapsed ? {} : true);
   const [query, setQuery] = useState("");
   const openMenu = useProcessMenu();
   const { t } = useI18n();
+  const { widths, setWidth, resetAll } = useColumnWidths(columnsKey);
+  const marquee = useMarquee();
+  // a resized column clips its content to the chosen width (see colResize)
+  const clip = (id: string, node: ReactNode) =>
+    widths[id] ? (
+      <div className="cell-clip" style={{ width: widths[id] }}>
+        {node}
+      </div>
+    ) : (
+      node
+    );
 
   const filtered = useMemo(() => {
     if (!filter || !query.trim()) return data;
@@ -259,6 +272,7 @@ export function DataTable<T>({
                   onReset={() => {
                     const { [columnsKey]: _, ...rest } = savedColumns;
                     updateSettings({ columns: rest });
+                    resetAll();
                   }}
                 />
               )}
@@ -274,15 +288,10 @@ export function DataTable<T>({
                 {hg.headers.map((header) => {
                   const canSort = header.column.getCanSort();
                   const sorted = header.column.getIsSorted();
-                  return (
-                    <th
-                      key={header.id}
-                      className={cn(canSort && "sortable")}
-                      aria-sort={
-                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
-                      }
-                    >
-                      {canSort ? (
+                  const id = header.column.id;
+                  const head = header.column.columnDef.header;
+                  const w = widths[id];
+                  const inner = canSort ? (
                         // a real button so sorting works from the keyboard
                         <button
                           type="button"
@@ -297,7 +306,29 @@ export function DataTable<T>({
                           )}
                         </button>
                       ) : (
-                        flexRender(header.column.columnDef.header, header.getContext())
+                        flexRender(head, header.getContext())
+                      );
+                  return (
+                    <th
+                      key={header.id}
+                      className={cn(canSort && "sortable")}
+                      aria-sort={
+                        sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
+                      }
+                    >
+                      {w ? (
+                        <div className="cell-clip" style={{ width: w }}>
+                          {inner}
+                        </div>
+                      ) : (
+                        inner
+                      )}
+                      {head !== "" && (
+                        <ColResizer
+                          label={typeof head === "string" ? head : id}
+                          width={w}
+                          onResize={(nw) => setWidth(id, nw)}
+                        />
                       )}
                     </th>
                   );
@@ -305,7 +336,7 @@ export function DataTable<T>({
               </tr>
             ))}
           </thead>
-          <tbody>
+          <tbody onMouseOver={marquee.onMouseOver} onMouseLeave={marquee.onMouseLeave}>
             {arrange(table.getRowModel().rows, groups && sorting[0]?.id === groups.column ? groups : undefined).map((item) => {
               if (!("original" in item)) {
                 return (
@@ -324,10 +355,10 @@ export function DataTable<T>({
                 return (
                   <td
                     key={cell.id}
-                    className={cn(m?.num && "num", m?.path && "path")}
+                    className={cn(m?.num && "num", m?.path && !widths[cell.column.id] && "path")}
                     style={m?.cellStyle?.(row.original)}
                   >
-                    {treeOn && ci === 0 ? (
+                    {clip(cell.column.id, treeOn && ci === 0 ? (
                       // indent by depth, with an expander when the row has children
                       <span className="tree-cell" style={{ paddingLeft: row.depth * 16 }}>
                         {row.getCanExpand() ? (
@@ -355,7 +386,7 @@ export function DataTable<T>({
                       </span>
                     ) : (
                       content
-                    )}
+                    ))}
                   </td>
                 );
               });

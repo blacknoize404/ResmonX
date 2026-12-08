@@ -2,6 +2,8 @@ pub mod appwin;
 mod battery;
 pub mod control;
 mod cpufreq;
+pub mod devices;
+pub mod drivers;
 pub mod eject;
 mod etw;
 pub mod firewall;

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/process/ConfirmProvider";
 import { useI18n } from "@/lib/i18n";
 import { closeFileHandle, killProcess, listOpenFiles } from "@/lib/tauri";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import type { OpenFile, Snapshot } from "@/lib/types";
 
 const REFRESH_MS = 5000;
@@ -134,7 +135,7 @@ export function OpenFiles({ s }: { s: Snapshot }) {
       {error ? (
         <div className="notice">{t("files.error", { e: error })}</div>
       ) : files === null ? (
-        <div className="notice">{t("files.loading")}</div>
+        <TableSkeleton cols={4} />
       ) : (
         <DataTable
           exportName="open-files"

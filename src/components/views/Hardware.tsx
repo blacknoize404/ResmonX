@@ -5,6 +5,7 @@ import { CopyIcon, FileDownIcon, ImageDownIcon } from "lucide-react";
 import { save } from "@tauri-apps/plugin-dialog";
 import { toPng } from "html-to-image";
 import { getVersion } from "@tauri-apps/api/app";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { HardwareReport } from "@/components/hardware/HardwareReport";
 import { DataTable } from "@/components/tables/DataTable";
 import { Button } from "@/components/ui/button";
@@ -176,7 +177,7 @@ export function Hardware() {
   );
 
   if (error) return <p className="hw-status">{t("hw.error", { e: error })}</p>;
-  if (!hw) return <p className="hw-status">{t("hw.loading")}</p>;
+  if (!hw) return <TableSkeleton cols={2} rows={18} toolbar={false} />;
 
   const rows = specRows(hw, t);
   const headline =

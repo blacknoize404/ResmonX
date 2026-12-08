@@ -12,6 +12,8 @@ export interface Settings {
   // per table (DataTable columnsKey): column ids the user chose to show / hide;
   // columns missing from both follow the table's defaults
   columns: Record<string, Record<string, boolean>>;
+  // per table (columnsKey): widths in px of the columns the user resized
+  colWidths: Record<string, Record<string, number>>;
   groupApps: boolean; // sorted by name, process tables split into apps / background
   highlightChanges: boolean; // mark processes that just started / ended
   checkUpdates: boolean; // look for a new version at startup + show the update button
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   highlightChanges: true,
   checkUpdates: true,
   columns: {},
+  colWidths: {},
 };
 
 export const POLL_CHOICES = [1000, 1500, 2000, 3000, 5000];

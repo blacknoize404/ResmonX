@@ -183,6 +183,30 @@ export interface BatterySnapshot {
 }
 
 // a file held open by a process (on-demand list, not in the snapshot)
+export interface DriverInfo {
+  name: string; // service name, or the file name when there is no service
+  display: string;
+  kind: "kernel" | "filesystem" | "";
+  state: string; // service state code
+  start_type: string; // boot, system, auto, manual, disabled; "" without a service
+  path: string;
+  description: string;
+  company: string;
+  loaded: boolean;
+  base: number; // load address, 0 when unknown
+  service: boolean;
+  exists: boolean;
+}
+
+export interface DeviceInfo {
+  id: string; // device instance id
+  name: string;
+  class: string; // setup class description, localized
+  manufacturer: string;
+  service: string; // driver service name, "" when none
+  problem: number; // Device Manager problem code, 0 = working
+}
+
 export interface ModuleInfo {
   name: string;
   path: string;

@@ -224,6 +224,46 @@
   .table-toolbar > :only-child:not(input) {
     margin-left: auto;
   }
+  /* loading placeholders (components/ui/skeleton.tsx) */
+  .skel {
+    position: relative;
+    overflow: hidden;
+    border-radius: 4px;
+    background: color-mix(in oklab, var(--muted-foreground) 14%, transparent);
+  }
+  .skel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 8%, transparent), transparent);
+    animation: skel-sweep 1.4s ease-in-out infinite;
+  }
+  @keyframes skel-sweep {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  .skel-line {
+    height: 10px;
+  }
+  .skel-value {
+    height: 22px;
+    width: 40%;
+    margin: 8px 0;
+  }
+  .skel-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .skel-input {
+    height: 32px;
+    width: 280px;
+    max-width: 100%;
+    margin-bottom: 12px;
+    border-radius: 6px;
+  }
   .table-tools {
     display: flex;
     gap: 8px;
@@ -401,6 +441,60 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* resizable columns (tables/colResize.tsx); the sticky th anchors the handle */
+  .col-resizer {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    bottom: 0;
+    width: 7px;
+    z-index: 1;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .col-resizer::after {
+    content: "";
+    position: absolute;
+    top: 25%;
+    bottom: 25%;
+    left: 3px;
+    width: 1px;
+    background: var(--border);
+  }
+  .col-resizer:hover::after,
+  .col-resizer:focus-visible::after {
+    top: 0;
+    bottom: 0;
+    background: var(--primary);
+  }
+  body.col-resizing {
+    cursor: col-resize;
+    user-select: none;
+  }
+  .cell-clip {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cell-clip > .pname,
+  .cell-clip > .tree-cell {
+    display: inline-flex;
+  }
+  /* clipped text scrolls while hovered, back and forth */
+  .marquee {
+    text-overflow: clip;
+    animation: marquee var(--mq-dur, 4s) ease-in-out infinite alternate;
+  }
+  @keyframes marquee {
+    0%,
+    15% {
+      text-indent: 0;
+    }
+    85%,
+    100% {
+      text-indent: var(--mq);
+    }
+  }
 
   /* core grid */
   .core-grid {
@@ -465,6 +559,10 @@
     color: var(--muted-foreground);
   }
   /* processes summed into a parent row's totals */
+  /* device tree: class rows read as headings */
+  .rx-table tbody tr.row-class td:first-child {
+    font-weight: 600;
+  }
   .tree-count {
     margin-left: 8px;
     padding: 0 6px;

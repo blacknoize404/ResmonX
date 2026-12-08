@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { isMachine, itemLabel, useStartupActions, useStartupMenu } from "@/components/startup/StartupMenu";
 import { useI18n, type MsgKey } from "@/lib/i18n";
 import { listStartup } from "@/lib/tauri";
+import { CardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import type { StartupItem, StartupSource } from "@/lib/types";
 
 type Show = "all" | "enabled" | "disabled";
@@ -142,23 +143,27 @@ export function Startup() {
     <div className="split">
       <aside className="split-aside">
         <h2 className="sr-only">{t("sec.summary")}</h2>
-        <div className="cards stacked">
-          <MetricCard
-            title={t("startup.card.enabled")}
-            value={items ? `${enabled.length} / ${rows.length}` : "—"}
-            detail={t("startup.card.enabledDetail")}
-          />
-          <MetricCard
-            title={t("startup.card.missing")}
-            value={items ? `${missing.length}` : "—"}
-            detail={missing.length ? names(missing) : t("startup.card.missingNone")}
-          />
-          <MetricCard
-            title={t("startup.card.machine")}
-            value={items ? `${machine.length}` : "—"}
-            detail={t("startup.card.machineDetail")}
-          />
-        </div>
+        {items === null && !error ? (
+          <CardsSkeleton n={3} />
+        ) : (
+          <div className="cards stacked">
+            <MetricCard
+              title={t("startup.card.enabled")}
+              value={items ? `${enabled.length} / ${rows.length}` : "—"}
+              detail={t("startup.card.enabledDetail")}
+            />
+            <MetricCard
+              title={t("startup.card.missing")}
+              value={items ? `${missing.length}` : "—"}
+              detail={missing.length ? names(missing) : t("startup.card.missingNone")}
+            />
+            <MetricCard
+              title={t("startup.card.machine")}
+              value={items ? `${machine.length}` : "—"}
+              detail={t("startup.card.machineDetail")}
+            />
+          </div>
+        )}
       </aside>
       <div className="split-main">
         <div className="section-head end">
@@ -181,7 +186,7 @@ export function Startup() {
         {error ? (
           <div className="notice">{t("startup.error", { e: error })}</div>
         ) : items === null ? (
-          <div className="notice">{t("files.loading")}</div>
+          <TableSkeleton cols={6} rows={14} />
         ) : (
           <DataTable
             exportName="startup"

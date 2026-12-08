@@ -18,6 +18,8 @@ import { Network } from "@/components/views/Network";
 import { Processes } from "@/components/views/Processes";
 import { Services } from "@/components/views/Services";
 import { Startup } from "@/components/views/Startup";
+import { Drivers } from "@/components/views/Drivers";
+import { SectionSkeleton } from "@/components/ui/skeleton";
 import { ProcessDetail } from "@/components/process/ProcessDetail";
 import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
@@ -52,6 +54,8 @@ function ViewSwitch({
       return <Services snapshot={snapshot} history={history} />;
     case "startup":
       return <Startup />;
+    case "drivers":
+      return <Drivers />;
     case "gpu":
       return <Gpu snapshot={snapshot} history={history} />;
     case "battery":
@@ -116,7 +120,7 @@ export default function App() {
             <div className="main-area">
               <Topbar title={t(TITLES[tab])} snapshot={snapshot} />
               <main className="content">
-                {snapshot && <ViewSwitch tab={tab} snapshot={snapshot} history={history} />}
+                {snapshot ? <ViewSwitch tab={tab} snapshot={snapshot} history={history} /> : <SectionSkeleton />}
               </main>
             </div>
           </div>
