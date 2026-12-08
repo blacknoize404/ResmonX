@@ -38,6 +38,9 @@ export const setPriority = (pid: number, cls: Priority) =>
   invoke<Priority>("set_priority", { pid, class: cls });
 export const switchToWindow = (pid: number) => invoke("switch_to_window", { pid });
 export const runTask = (command: string, admin: boolean) => invoke("run_task", { command, admin });
+// System section export: the page printed to a PDF, or image bytes (base64)
+export const exportPdf = (path: string) => invoke("export_pdf", { path });
+export const saveBytes = (path: string, data: string) => invoke("save_bytes", { path, data });
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });

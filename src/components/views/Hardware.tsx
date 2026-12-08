@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { CopyIcon } from "lucide-react";
+import { CopyIcon, FileDownIcon, ImageDownIcon } from "lucide-react";
+import { save } from "@tauri-apps/plugin-dialog";
+import { toPng } from "html-to-image";
+import { getVersion } from "@tauri-apps/api/app";
+import { HardwareReport } from "@/components/hardware/HardwareReport";
 import { DataTable } from "@/components/tables/DataTable";
 import { Button } from "@/components/ui/button";
 import { fmtBytes } from "@/lib/format";
 import { useI18n, type TFn } from "@/lib/i18n";
-import { getHardwareInfo, writeText } from "@/lib/tauri";
+import { exportPdf, getHardwareInfo, revealItemInDir, saveBytes, writeText } from "@/lib/tauri";
 import type { HardwareInfo, HwDisk, HwMemoryModule, HwNet } from "@/lib/types";
+import { fmtSpeed, join, moduleKind, specRows, type Row } from "@/lib/hwFormat";
 
 // The inventory doesn't change while the app runs: read it once and reuse it
 // across tab switches. A failed read is dropped so the next visit retries.
@@ -19,44 +24,6 @@ function loadHardware(): Promise<HardwareInfo> {
   });
   return cache;
 }
-
-const cpuVendor = (v: string) =>
-  v === "AuthenticAMD" ? "AMD" : v === "GenuineIntel" ? "Intel" : v;
-
-const join = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" ");
-
-function fmtUptime(s: number): string {
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d > 0) return `${d} d ${h} h`;
-  if (h > 0) return `${h} h ${m} min`;
-  return `${m} min`;
-}
-
-// configured speed first; the rated one only when the module runs slower
-function fmtSpeed(m: HwMemoryModule): string {
-  const run = m.configured_mts || m.speed_mts;
-  if (!run) return "";
-  return m.speed_mts && m.speed_mts > run ? `${run} / ${m.speed_mts} MT/s` : `${run} MT/s`;
-}
-
-function fmtCache(c: { l1_kb: number; l2_kb: number; l3_kb: number }): string {
-  const kb = (v: number) => (v >= 1024 ? `${+(v / 1024).toFixed(1)} MB` : `${v} KB`);
-  return [
-    c.l1_kb && `L1 ${kb(c.l1_kb)}`,
-    c.l2_kb && `L2 ${kb(c.l2_kb)}`,
-    c.l3_kb && `L3 ${kb(c.l3_kb)}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
-const moduleKind = (m: HwMemoryModule, t: TFn) =>
-  join(m.kind, m.form_factor === "soldered" ? t("hw.soldered") : m.form_factor);
-
-// [label, value, mono?] rows; empty values are dropped instead of shown as "n/d"
-type Row = [string, string, boolean?];
 
 function SpecList({ rows }: { rows: Row[] }) {
   return (
@@ -80,45 +47,6 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
       {children}
     </section>
   );
-}
-
-function specRows(hw: HardwareInfo, t: TFn) {
-  const { os, board, cpu, memory } = hw;
-  const first = memory.modules[0];
-  const uptime = os.boot_time ? fmtUptime(Date.now() / 1000 - os.boot_time) : "";
-  return {
-    system: [
-      [t("hw.model"), join(board.system_vendor, board.system_model)],
-      [t("hw.board"), join(board.board_vendor, board.board_model)],
-      [t("hw.bios"), join(board.bios_vendor, board.bios_version, board.bios_date && `(${board.bios_date})`)],
-      [t("hw.os"), join(os.name, os.version)],
-      [t("hw.build"), os.build, true],
-      [t("hw.hostname"), os.hostname],
-      [t("hw.uptime"), uptime, true],
-    ] as Row[],
-    cpu: [
-      [t("hw.model"), cpu.name],
-      [t("hw.vendor"), cpuVendor(cpu.vendor)],
-      [t("hw.socket"), cpu.socket],
-      [
-        t("hw.cores"),
-        cpu.physical_cores
-          ? t("hw.coresValue", { p: cpu.physical_cores, l: cpu.logical_cores })
-          : String(cpu.logical_cores),
-      ],
-      [t("hw.baseClock"), cpu.base_mhz ? `${cpu.base_mhz} MHz` : "", true],
-      [t("hw.cache"), fmtCache(cpu), true],
-    ] as Row[],
-    memory: [
-      [t("hw.total"), fmtBytes(memory.total), true],
-      [
-        t("hw.slots"),
-        memory.slots_total ? t("hw.slotsValue", { u: memory.slots_used, n: memory.slots_total }) : "",
-      ],
-      [t("hw.memType"), first ? moduleKind(first, t) : ""],
-      [t("hw.speed"), first ? fmtSpeed(first) : "", true],
-    ] as Row[],
-  };
 }
 
 // plain-text spec sheet for the clipboard (support tickets, forums)
@@ -152,10 +80,24 @@ function asText(hw: HardwareInfo, t: TFn): string {
   return out.join("\n\n");
 }
 
+// "ResmonX - ROG Strix G513RM - 2026-12-08": safe as a Windows file name
+function exportName(headline: string): string {
+  const day = new Date().toISOString().slice(0, 10);
+  return `ResmonX - ${headline} - ${day}`.replace(/[\\/:*?"<>|]/g, "-");
+}
+
 export function Hardware() {
   const { t } = useI18n();
+  // the exported document (see HardwareReport), not the on-screen section
+  const report = useRef<HTMLDivElement>(null);
+  const [version, setVersion] = useState("");
+  const [exporting, setExporting] = useState(false);
   const [hw, setHw] = useState<HardwareInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void getVersion().then(setVersion);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -240,6 +182,34 @@ export function Hardware() {
   const headline =
     join(hw.board.system_vendor, hw.board.system_model) || hw.os.hostname || t("tab.hardware");
 
+  // Ask where to save, write it, then offer to show the file.
+  const exportAs = async (kind: "pdf" | "png") => {
+    const path = await save({
+      defaultPath: `${exportName(headline)}.${kind}`,
+      filters: [{ name: kind === "pdf" ? "PDF" : "PNG", extensions: [kind] }],
+    });
+    if (!path) return;
+    setExporting(true);
+    try {
+      if (kind === "pdf") {
+        // printed by WebView2: @media print in index.css keeps only the report
+        await exportPdf(path);
+      } else {
+        const node = report.current;
+        if (!node) return;
+        const url = await toPng(node, { pixelRatio: 2, backgroundColor: "#ffffff" });
+        await saveBytes(path, url.slice(url.indexOf(",") + 1));
+      }
+      toast.success(t("hw.exported"), {
+        action: { label: t("hw.showFile"), onClick: () => void revealItemInDir(path) },
+      });
+    } catch (e) {
+      toast.error(t("hw.exportFailed", { e: String(e) }));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const copy = async () => {
     try {
       await writeText(asText(hw, t));
@@ -251,6 +221,7 @@ export function Hardware() {
 
   return (
     <div className="hardware">
+      <HardwareReport ref={report} hw={hw} version={version} />
       <header className="hw-head">
         <div>
           <h1 className="hw-headline">{headline}</h1>
@@ -259,10 +230,30 @@ export function Hardware() {
             {hw.os.hostname && headline !== hw.os.hostname && ` · ${hw.os.hostname}`}
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={copy}>
-          <CopyIcon />
-          {t("hw.copy")}
-        </Button>
+        <div className="hw-actions">
+          <Button variant="secondary" size="sm" onClick={copy}>
+            <CopyIcon />
+            {t("hw.copy")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={exporting}
+            onClick={() => void exportAs("pdf")}
+          >
+            <FileDownIcon />
+            {t("hw.savePdf")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={exporting}
+            onClick={() => void exportAs("png")}
+          >
+            <ImageDownIcon />
+            {t("hw.saveImage")}
+          </Button>
+        </div>
       </header>
 
       <div className="hw-grid">

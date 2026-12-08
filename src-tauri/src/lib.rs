@@ -1,4 +1,5 @@
 mod commands;
+mod export;
 mod ipc;
 mod monitor;
 
@@ -284,6 +285,7 @@ pub fn run() {
             apply_launch(app, &parse_launch(&argv), false);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -398,6 +400,8 @@ pub fn run() {
             commands::set_priority,
             commands::switch_to_window,
             commands::run_task,
+            export::export_pdf,
+            export::save_bytes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -337,4 +337,11 @@ export const es = {
   "task.run": "Ejecutar",
   "task.failed": "No se pudo abrir: {e}",
   "proc.suspended": "Suspendido",
+  "hw.savePdf": "Guardar PDF",
+  "hw.saveImage": "Guardar imagen",
+  "hw.exported": "Ficha guardada",
+  "hw.showFile": "Mostrar",
+  "hw.exportFailed": "No se pudo guardar: {e}",
+  "report.title": "Ficha del equipo",
+  "report.generated": "Generado con ResmonX {v} · {date}",
 } as const;

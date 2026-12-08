@@ -627,6 +627,12 @@
     color: var(--muted-foreground);
     margin-top: 2px;
   }
+  .hw-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
   .hw-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -1173,5 +1179,269 @@
      widget window instead of being clipped by it */
   .widget-view [data-sonner-toaster] {
     --width: 264px;
+  }
+}
+
+/* Exported spec sheet (System section → PDF / image). Its own palette: white
+   paper in the app's identity — the accent darkened to read on white, the same
+   type, cards and dark band as the window. Unlayered, so print rules win. */
+.rp-root {
+  /* off screen, but laid out: the image export draws it as it is */
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  pointer-events: none;
+}
+.rp {
+  --rp-paper: #ffffff;
+  --rp-ink: #17202b;
+  --rp-muted: #667385;
+  --rp-line: #e1e6ed;
+  --rp-soft: #f5f7fa;
+  --rp-accent: #3f6d9e;
+  --rp-accent-soft: #edf2f8;
+  --rp-band: #1c1c1c;
+  --rp-band-ink: #ececec;
+  --rp-band-muted: #9d9d9d;
+  --rp-trace: #79a6d8;
+  position: relative;
+  box-sizing: border-box;
+  width: 794px; /* A4 at 96 dpi */
+  padding: 36px 40px 30px;
+  overflow: hidden;
+  background: var(--rp-paper);
+  color: var(--rp-ink);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 12px;
+  line-height: 1.45;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.rp > :not(.rp-watermark) {
+  position: relative;
+  z-index: 1;
+}
+.rp-watermark {
+  position: absolute;
+  z-index: 0;
+  left: 50%;
+  top: 50%;
+  width: 80%;
+  transform: translate(-50%, -50%);
+  color: var(--rp-accent);
+  opacity: 0.06;
+}
+.rp-mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+/* brand band: the window's dark chrome, logo, name and the ECG line */
+.rp-band {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--rp-band);
+  color: var(--rp-band-ink);
+  overflow: hidden;
+}
+.rp-band > svg:first-child {
+  flex-shrink: 0;
+}
+.rp-name {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.rp-doc {
+  font-size: 12px;
+  color: var(--rp-band-muted);
+}
+.rp-band-trace {
+  flex: 1;
+  min-width: 60px;
+  height: 30px;
+  color: var(--rp-trace);
+  opacity: 0.55;
+}
+.rp-meta {
+  text-align: right;
+  font-size: 11px;
+  color: var(--rp-band-muted);
+}
+
+/* the machine, and the figures people look for first */
+.rp-hero {
+  margin: 26px 0 20px;
+}
+.rp-vendor {
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: var(--rp-muted);
+}
+.rp-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.rp-sub {
+  margin-top: 4px;
+  color: var(--rp-muted);
+  font-size: 12.5px;
+}
+.rp-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.rp-fact {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--rp-accent-soft);
+}
+.rp-fact-k {
+  font-size: 10.5px;
+  color: var(--rp-muted);
+}
+.rp-fact-v {
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--rp-accent);
+  overflow-wrap: anywhere;
+}
+
+/* cards, as in the window */
+.rp-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.rp-card {
+  padding: 14px 16px;
+  border: 1px solid var(--rp-line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  break-inside: avoid;
+}
+.rp-h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.rp-h2::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--rp-accent);
+}
+.rp-specs {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 14px;
+  margin: 0;
+}
+.rp-spec {
+  display: contents;
+}
+.rp-spec dt,
+.rp-spec dd {
+  margin: 0;
+  padding: 4px 0;
+  border-bottom: 1px dotted var(--rp-line);
+}
+.rp-spec dt {
+  color: var(--rp-muted);
+}
+.rp-spec dd {
+  overflow-wrap: anywhere;
+}
+.rp-spec:last-child dt,
+.rp-spec:last-child dd {
+  border-bottom: 0;
+}
+.rp-gpu + .rp-gpu {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rp-line);
+}
+.rp-gpu-name {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+/* tables */
+.rp-block {
+  margin-top: 18px;
+  break-inside: avoid;
+}
+.rp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  background: rgba(255, 255, 255, 0.72);
+}
+.rp-table th {
+  padding: 6px 8px;
+  border-bottom: 2px solid var(--rp-accent);
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--rp-muted);
+}
+.rp-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--rp-line);
+}
+.rp-table tbody tr:nth-child(even) td {
+  background: var(--rp-soft);
+}
+
+.rp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rp-line);
+  color: var(--rp-muted);
+  font-size: 10.5px;
+}
+
+/* Save PDF: WebView2 prints the page; only the sheet goes on paper, and the
+   watermark sits in the middle of every page. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  body > :not(.rp-root) {
+    display: none !important;
+  }
+  .rp-root {
+    position: static;
+  }
+  .rp {
+    width: auto;
+    padding: 0;
+    overflow: visible;
+  }
+  .rp-watermark {
+    position: fixed;
   }
 }

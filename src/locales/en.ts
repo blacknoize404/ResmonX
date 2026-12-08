@@ -337,4 +337,11 @@ export const en: Record<keyof typeof es, string> = {
   "task.run": "Run",
   "task.failed": "Could not open it: {e}",
   "proc.suspended": "Suspended",
+  "hw.savePdf": "Save PDF",
+  "hw.saveImage": "Save image",
+  "hw.exported": "Spec sheet saved",
+  "hw.showFile": "Show",
+  "hw.exportFailed": "Could not save it: {e}",
+  "report.title": "System spec sheet",
+  "report.generated": "Generated with ResmonX {v} · {date}",
 };

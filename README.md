@@ -22,7 +22,7 @@ Nine sections plus Options, each backed by a single snapshot pulled from the Rus
 - **Processes** — Sortable, filterable table of every process: threads, CPU %, RAM, virtual size, disk read/write per second. Right-click for actions (see below). See [Process list and tree](#process-list-and-tree).
 - **GPU** — Every adapter, integrated graphics included: usage by engine, dedicated and shared memory, and the processes using it, for any vendor. On NVIDIA cards it adds core/memory clocks, temperature, power draw and performance state (P-state).
 - **Battery** — Charge level and state, power draw with a sparkline, estimated time remaining, health (full-charge vs. design capacity), capacity, voltage and Windows battery saver. *(Desktops without a battery show a notice.)*
-- **System** — A hardware spec sheet: computer and motherboard model, BIOS, Windows version and uptime; processor (socket, cores, base clock, caches); memory slots and every RAM module (size, type, speed, manufacturer, part number); graphics adapters with driver version; disks; and network adapters. **Copy specs** puts it all on the clipboard as plain text.
+- **System** — A hardware spec sheet: computer and motherboard model, BIOS, Windows version and uptime; processor (socket, cores, base clock, caches); memory slots and every RAM module (size, type, speed, manufacturer, part number); graphics adapters with driver version; disks; and network adapters. **Copy specs** puts it all on the clipboard as plain text, and **Save PDF** / **Save image** export it as a branded spec sheet: white paper in the app's colors and type, the logo and name in a header band, the logo's ECG line as a watermark. The PDF is printed by WebView2 itself, so its text stays selectable.
 
 ### Process list and tree
 
