@@ -15,6 +15,7 @@ import {
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useProcessMenu } from "@/components/process/ProcessMenu";
+import { openDetail } from "@/lib/detail";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { updateSettings, useSettings } from "@/lib/settings";
@@ -319,6 +320,7 @@ export function DataTable<T>({
                 <tr
                   key={row.id}
                   className={cn((target || onRowMenu) && "cursor-pointer", rowClass?.(row.original))}
+                  onDoubleClick={target ? () => openDetail(target.pid) : undefined}
                   onContextMenu={
                     target
                       ? (e) => {

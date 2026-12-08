@@ -9,6 +9,7 @@ pub mod handles;
 pub mod hardware;
 mod gpu;
 pub mod icons;
+pub mod modules;
 mod net;
 mod pdh;
 mod procinfo;

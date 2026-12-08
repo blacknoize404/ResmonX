@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { HardwareInfo, OpenFile, Snapshot, StartupItem } from "./types";
+import type { HardwareInfo, ModuleInfo, OpenFile, Snapshot, StartupItem } from "./types";
 
 // Typed wrappers around the backend commands (contract unchanged).
 export const getSnapshot = () => invoke<Snapshot>("get_snapshot");
@@ -17,6 +17,7 @@ export const blockProcessNet = (pid: number, exe: string, label: string) =>
 export const blockRemoteIp = (ip: string) => invoke("block_remote_ip", { ip });
 export const removeFirewallRule = (id: number) => invoke("remove_firewall_rule", { id });
 export const ejectDrive = (mount: string) => invoke("eject_drive", { mount });
+export const listModules = (pid: number) => invoke<ModuleInfo[]>("list_modules", { pid });
 export const listOpenFiles = () => invoke<OpenFile[]>("list_open_files");
 export const closeFileHandle = (pid: number, path: string) =>
   invoke<number>("close_file_handle", { pid, path });

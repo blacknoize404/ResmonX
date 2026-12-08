@@ -1211,6 +1211,114 @@
   .widget-view [data-sonner-toaster] {
     --width: 264px;
   }
+/* ---- process detail panel ---- */
+.pd {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  width: min(560px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  overflow-y: auto;
+  background: var(--background);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgb(0 0 0 / 0.35);
+}
+.pd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pd-head .pico {
+  width: 28px;
+  height: 28px;
+}
+.pd-title {
+  flex: 1;
+  min-width: 0;
+}
+.pd-title h2 {
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-title p {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pd-graphs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.pd-graphs figure {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px 6px;
+}
+.pd-graphs figcaption {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.pd-graphs .spark {
+  height: 40px;
+}
+.pd-num,
+.pd-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.pd-num {
+  color: var(--foreground);
+}
+.pd-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+.pd-info dt {
+  color: var(--muted-foreground);
+}
+.pd-info dd {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.pd-info .pd-mono {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-info .pd-wrap {
+  white-space: normal;
+  word-break: break-all;
+  max-height: 6.5em;
+  overflow-y: auto;
+}
+.pd-link {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pd-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
 }
 
 /* Exported spec sheet (System section → PDF / image). Its own palette: white

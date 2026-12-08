@@ -183,6 +183,15 @@ export interface BatterySnapshot {
 }
 
 // a file held open by a process (on-demand list, not in the snapshot)
+export interface ModuleInfo {
+  name: string;
+  path: string;
+  base: number;
+  size: number;
+  description: string;
+  company: string;
+}
+
 export interface OpenFile {
   pid: number;
   path: string;

@@ -11,6 +11,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { lookupProcess } from "@/hooks/useSnapshot";
+import { openDetail } from "@/lib/detail";
 import { useConfirm } from "./ConfirmProvider";
 import { Item, PANEL, Separator, fitFlyout, fitMenu } from "./menuParts";
 import {
@@ -211,6 +212,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
 
   const act = (action: string) => {
     close();
+    if (action === "details" && tgt) return openDetail(tgt.pid);
     if (tgt) run(action, tgt);
   };
   const openSub = (e: ReactMouseEvent<HTMLDivElement>) =>
@@ -232,6 +234,8 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
             if (!(e.target as HTMLElement).closest("[data-sub]")) setAnchor(null);
           }}
         >
+          <Item onClick={() => act("details")}>{t("menu.details")}</Item>
+          <Separator />
           {tgt.windowPid !== undefined && (
             <>
               <Item onClick={() => act("switch")}>{t("menu.switchTo")}</Item>

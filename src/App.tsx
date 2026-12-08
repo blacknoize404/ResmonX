@@ -18,6 +18,7 @@ import { Network } from "@/components/views/Network";
 import { Processes } from "@/components/views/Processes";
 import { Services } from "@/components/views/Services";
 import { Startup } from "@/components/views/Startup";
+import { ProcessDetail } from "@/components/process/ProcessDetail";
 import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
 import { Hardware } from "@/components/views/Hardware";
@@ -119,6 +120,7 @@ export default function App() {
               </main>
             </div>
           </div>
+          {snapshot && <ProcessDetail snapshot={snapshot} />}
         </TooltipProvider>
       </ProcessMenuProvider>
       <Toaster position="bottom-right" />

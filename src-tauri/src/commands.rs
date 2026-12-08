@@ -173,6 +173,17 @@ pub async fn list_open_files(backend: State<'_, Shared>) -> Result<Value, String
     }
 }
 
+// Modules loaded by one process, for the detail panel. Through the helper when
+// there is one: other users' processes refuse an unelevated caller.
+#[tauri::command]
+pub async fn list_modules(backend: State<'_, Shared>, pid: u32) -> Result<Value, String> {
+    match &*backend.get() {
+        Backend::Local(_) => crate::monitor::modules::modules(pid)
+            .and_then(|m| serde_json::to_value(m).map_err(|e| e.to_string())),
+        Backend::Remote(c) => c.modules(pid),
+    }
+}
+
 #[tauri::command]
 pub async fn close_file_handle(
     backend: State<'_, Shared>,

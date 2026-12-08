@@ -382,6 +382,7 @@ pub fn run() {
             commands::get_icon,
             commands::eject_drive,
             commands::list_open_files,
+            commands::list_modules,
             commands::close_file_handle,
             commands::get_hardware_info,
             commands::shutdown_helper,

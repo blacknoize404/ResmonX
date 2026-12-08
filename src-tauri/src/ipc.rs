@@ -66,6 +66,7 @@ enum Req {
     SetPriority { pid: u32, class: String },
     StartupSet { id: String, enabled: bool },
     StartupRemove(String),
+    Modules(u32),
     Shutdown,
 }
 
@@ -284,6 +285,9 @@ impl PipeClient {
     pub fn set_priority(&self, pid: u32, class: String) -> Result<Value, String> {
         self.value(Req::SetPriority { pid, class })
     }
+    pub fn modules(&self, pid: u32) -> Result<Value, String> {
+        self.value(Req::Modules(pid))
+    }
     pub fn startup_set(&self, id: String, enabled: bool) -> Result<(), String> {
         self.action(Req::StartupSet { id, enabled })
     }
@@ -334,6 +338,9 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         ),
         Req::Service { name, action } => Resp::Action(state.service_control(&name, &action)),
         Req::StartupSet { id, enabled } => Resp::Action(crate::monitor::startup::set_enabled(&id, enabled)),
+        Req::Modules(pid) => Resp::Value(
+            crate::monitor::modules::modules(pid).and_then(|m| serde_json::to_value(m).map_err(|e| e.to_string())),
+        ),
         Req::StartupRemove(id) => Resp::Action(crate::monitor::startup::remove(&id)),
         Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),
         Req::SetPriority { pid, class } => {
