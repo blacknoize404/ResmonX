@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { DeviceInfo, DriverInfo, HardwareInfo, ModuleInfo, OpenFile, Snapshot, StartupItem } from "./types";
+import type { HistoryEvent, DeviceInfo, DriverInfo, HardwareInfo, ModuleInfo, OpenFile, Snapshot, StartupItem } from "./types";
 
 // Typed wrappers around the backend commands (contract unchanged).
 export const getSnapshot = () => invoke<Snapshot>("get_snapshot");
@@ -17,6 +17,8 @@ export const blockProcessNet = (pid: number, exe: string, label: string) =>
 export const blockRemoteIp = (ip: string) => invoke("block_remote_ip", { ip });
 export const removeFirewallRule = (id: number) => invoke("remove_firewall_rule", { id });
 export const ejectDrive = (mount: string) => invoke("eject_drive", { mount });
+export const getHistory = (after: number) => invoke<HistoryEvent[]>("get_history", { after });
+export const clearHistory = () => invoke("clear_history");
 export const listDevices = () => invoke<DeviceInfo[]>("list_devices");
 export const listDrivers = () => invoke<DriverInfo[]>("list_drivers");
 export const listModules = (pid: number) => invoke<ModuleInfo[]>("list_modules", { pid });

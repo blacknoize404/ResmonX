@@ -312,6 +312,9 @@ export function DataTable<T>({
                     <th
                       key={header.id}
                       className={cn(canSort && "sortable")}
+                      // a set width keeps the column there; the table's leftover
+                      // space goes to the automatic columns instead (+28: padding)
+                      style={w ? { width: w + 28 } : undefined}
                       aria-sort={
                         sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined
                       }

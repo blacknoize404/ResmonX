@@ -34,7 +34,7 @@ interface ConnRow extends Connection {
 const nameCell = (name: string, exe: string) => (
   <span className="pname">
     <ProcIcon exe={exe} />
-    {name}
+    <span className="pname-text">{name}</span>
   </span>
 );
 

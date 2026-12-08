@@ -78,7 +78,7 @@ export function Startup() {
         cell: ({ row }) => (
           <span className="pname" title={row.original.name}>
             <ProcIcon exe={row.original.exists ? row.original.target : ""} />
-            {itemLabel(row.original)}
+            <span className="pname-text">{itemLabel(row.original)}</span>
             {!row.original.exists && <span className="badge badge-other ml-2">{t("startup.missing")}</span>}
           </span>
         ),

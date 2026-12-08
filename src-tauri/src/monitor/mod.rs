@@ -6,6 +6,8 @@ pub mod devices;
 pub mod drivers;
 pub mod eject;
 mod etw;
+mod eventlog;
+pub mod history;
 pub mod firewall;
 pub mod handles;
 pub mod hardware;
@@ -218,6 +220,7 @@ struct Inner {
     procinfo: procinfo::Cache,
     services: services::Services,
     layout: DiskLayout,
+    history: history::History,
 }
 
 // What sysinfo refreshes per process: its defaults plus the command line,
@@ -285,6 +288,7 @@ impl MonitorState {
             procinfo: procinfo::Cache::default(),
             services: services::Services::new(),
             layout: DiskLayout::default(),
+            history: history::History::new(),
         }))
     }
 }
@@ -296,6 +300,15 @@ impl MonitorState {
         let r = services::control(name, action);
         self.0.lock().unwrap().services.invalidate(name);
         r
+    }
+
+    /// History events newer than `after` (0: all kept), oldest first.
+    pub fn history_since(&self, after: u64) -> Vec<history::HistoryEvent> {
+        self.0.lock().unwrap().history.since(after)
+    }
+
+    pub fn history_clear(&self) {
+        self.0.lock().unwrap().history.clear();
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -542,12 +555,16 @@ impl MonitorState {
     file_activity.sort_by_key(|f| std::cmp::Reverse(f.read_bps + f.write_bps));
     file_activity.truncate(100);
 
+    let connections = net::collect(&names);
+    let etw_procs = inner.etw.drain_procs();
+    inner.history.observe(&processes, &connections, etw_procs);
+
     Snapshot {
         cpu,
         memory,
         processes,
         nics,
-        connections: net::collect(&names),
+        connections,
         disks,
         physical_disks,
         services: inner.services.collect(),

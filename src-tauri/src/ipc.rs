@@ -68,6 +68,8 @@ enum Req {
     StartupRemove(String),
     Modules(u32),
     Drivers,
+    History(u64),
+    HistoryClear,
     Shutdown,
 }
 
@@ -292,6 +294,12 @@ impl PipeClient {
     pub fn drivers(&self) -> Result<Value, String> {
         self.value(Req::Drivers)
     }
+    pub fn history(&self, after: u64) -> Result<Value, String> {
+        self.value(Req::History(after))
+    }
+    pub fn history_clear(&self) -> Result<(), String> {
+        self.action(Req::HistoryClear)
+    }
     pub fn startup_set(&self, id: String, enabled: bool) -> Result<(), String> {
         self.action(Req::StartupSet { id, enabled })
     }
@@ -345,6 +353,13 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         Req::Modules(pid) => Resp::Value(
             crate::monitor::modules::modules(pid).and_then(|m| serde_json::to_value(m).map_err(|e| e.to_string())),
         ),
+        Req::History(after) => {
+            Resp::Value(serde_json::to_value(state.history_since(after)).map_err(|e| e.to_string()))
+        }
+        Req::HistoryClear => {
+            state.history_clear();
+            Resp::Action(Ok(()))
+        }
         Req::Drivers => Resp::Value(serde_json::to_value(crate::monitor::drivers::list()).map_err(|e| e.to_string())),
         Req::StartupRemove(id) => Resp::Action(crate::monitor::startup::remove(&id)),
         Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),

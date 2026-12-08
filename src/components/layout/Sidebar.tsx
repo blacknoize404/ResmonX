@@ -84,6 +84,15 @@ const TABS: { id: TabId; icon: ReactNode }[] = [
     ),
   },
   {
+    id: "history",
+    icon: (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M3.5 10a6.5 6.5 0 1 0 1.9-4.6" />
+        <path d="M3 3.5v3h3M10 6.5V10l2.5 1.5" />
+      </svg>
+    ),
+  },
+  {
     id: "gpu",
     icon: (
       <svg viewBox="0 0 20 20" aria-hidden="true">

@@ -16,6 +16,11 @@ const SESSION_NAME: &str = "ResmonX-Trace";
 const KERNEL_NETWORK: &str = "7DD42A49-5329-4832-8DFD-43D979153A88";
 // Microsoft-Windows-Kernel-File
 const KERNEL_FILE: &str = "EDD08927-9CC4-4E65-B970-C2560FB5C289";
+// Microsoft-Windows-Kernel-Process; keyword WINEVENT_KEYWORD_PROCESS (start / stop)
+const KERNEL_PROCESS: &str = "22FB2CD6-0E7B-422B-A0C7-2FAD1FD0E716";
+const KERNEL_PROCESS_KEYWORDS: u64 = 0x10;
+// process events kept between drains (a burst of short-lived processes)
+const MAX_PROC_EVENTS: usize = 4096;
 // keywords Kernel-File: FILEIO | CREATE | READ | WRITE | CREATE_NEW_FILE
 const KERNEL_FILE_KEYWORDS: u64 = 0x20 | 0x80 | 0x100 | 0x200 | 0x1000;
 
@@ -43,6 +48,20 @@ struct Shared {
     file_io: Mutex<HashMap<(u32, usize), IoAgg>>,
     // FileObject -> path (populated by Create events)
     file_names: Mutex<HashMap<usize, String>>,
+    // process starts / stops since the last drain, in arrival order
+    procs: Mutex<Vec<ProcEvent>>,
+}
+
+/// A process start or stop seen by ETW, which also catches processes that
+/// live less than a tick. image: an NT path on start, the file name on stop.
+pub struct ProcEvent {
+    pub start: bool,
+    pub pid: u32,
+    pub parent: u32,
+    pub image: String,
+    pub exit_code: Option<u32>,
+    /// unix milliseconds
+    pub ts: u64,
 }
 
 pub struct NetActivity {
@@ -192,6 +211,36 @@ fn file_callback(record: &EventRecord, schema_locator: &SchemaLocator, shared: &
     }
 }
 
+// IDs Kernel-Process: ProcessStart (1), ProcessStop (2)
+fn proc_callback(record: &EventRecord, schema_locator: &SchemaLocator, shared: &Shared) {
+    let id = record.event_id();
+    if id != 1 && id != 2 {
+        return;
+    }
+    let Ok(schema) = schema_locator.event_schema(record) else {
+        return;
+    };
+    let parser = Parser::create(record, &schema);
+    let Ok(pid) = parser.try_parse::<u32>("ProcessID") else {
+        return;
+    };
+    // FILETIME (100 ns since 1601) -> unix ms
+    let ts = (record.raw_timestamp() / 10_000 - 11_644_473_600_000).max(0) as u64;
+    let ev = ProcEvent {
+        start: id == 1,
+        pid,
+        parent: if id == 1 { parser.try_parse::<u32>("ParentProcessID").unwrap_or(0) } else { 0 },
+        image: parser.try_parse::<String>("ImageName").unwrap_or_default(),
+        exit_code: if id == 2 { parser.try_parse::<u32>("ExitCode").ok() } else { None },
+        ts,
+    };
+    if let Ok(mut procs) = shared.procs.lock() {
+        if procs.len() < MAX_PROC_EVENTS {
+            procs.push(ev);
+        }
+    }
+}
+
 impl EtwMonitor {
     /// If the app doesn't run elevated, the session startup fails and the
     /// monitor is disabled (`available() == false`); the rest of the
@@ -215,10 +264,19 @@ impl EtwMonitor {
             })
             .build();
 
+        let proc_shared = shared.clone();
+        let proc_provider = Provider::by_guid(KERNEL_PROCESS)
+            .any(KERNEL_PROCESS_KEYWORDS)
+            .add_callback(move |r: &EventRecord, l: &SchemaLocator| {
+                proc_callback(r, l, &proc_shared)
+            })
+            .build();
+
         let trace = UserTrace::new()
             .named(SESSION_NAME.to_string())
             .enable(net_provider)
             .enable(file_provider)
+            .enable(proc_provider)
             .start_and_process()
             .ok();
 
@@ -231,6 +289,15 @@ impl EtwMonitor {
 
     pub fn available(&self) -> bool {
         self.trace.is_some()
+    }
+
+    /// Process starts / stops since the last call, start paths in DOS form.
+    pub fn drain_procs(&self) -> Vec<ProcEvent> {
+        let mut out = self.shared.procs.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default();
+        for e in out.iter_mut().filter(|e| e.start) {
+            e.image = self.to_dos_path(&e.image);
+        }
+        out
     }
 
     fn to_dos_path(&self, nt: &str) -> String {

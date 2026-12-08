@@ -12,7 +12,7 @@ export function ProcName({
   return (
     <span className="pname">
       <ProcIcon exe={p.exe} />
-      {p.name}
+      <span className="pname-text">{p.name}</span>
       {p.app && (
         <AppWindow className="app-mark" role="img" aria-label={t("proc.appMark")}>
           <title>{t("proc.appMark")}</title>

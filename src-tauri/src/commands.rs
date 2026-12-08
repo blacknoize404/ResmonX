@@ -40,12 +40,14 @@ async fn run<R: Send + 'static>(
     f: impl FnOnce(&Backend) -> R + Send + 'static,
 ) -> Result<R, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let shared = app.state::<Shared>();
+        // the backend is managed once setup has started it (after the UAC
+        // prompt); the page can call before that, and just tries again
+        let shared = app.try_state::<Shared>().ok_or_else(|| "backend not ready".to_string())?;
         let guard = shared.get();
-        f(&guard)
+        Ok(f(&guard))
     })
     .await
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?
 }
 
 #[derive(Serialize)]
@@ -301,6 +303,28 @@ pub async fn get_hardware_info() -> Result<crate::monitor::hardware::HardwareInf
 // Startup entries. Reading needs no elevation, so it runs here; changing a
 // machine-wide entry (HKLM, the common Startup folder) goes through the helper
 // when there is one, and the user-scope ones always run here.
+// History log: events newer than `after` (0 = everything kept).
+#[tauri::command]
+pub async fn get_history(app: AppHandle, after: u64) -> Result<Value, String> {
+    run(app, move |backend| match backend {
+        Backend::Local(s) => serde_json::to_value(s.history_since(after)).map_err(|e| e.to_string()),
+        Backend::Remote(c) => c.history(after),
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn clear_history(app: AppHandle) -> Result<(), String> {
+    run(app, move |backend| match backend {
+        Backend::Local(s) => {
+            s.history_clear();
+            Ok(())
+        }
+        Backend::Remote(c) => c.history_clear(),
+    })
+    .await?
+}
+
 // Present devices for the Drivers section's device tree; no elevation needed.
 #[tauri::command]
 pub async fn list_devices() -> Result<Vec<crate::monitor::devices::DeviceInfo>, String> {

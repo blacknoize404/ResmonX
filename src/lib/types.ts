@@ -198,6 +198,26 @@ export interface DriverInfo {
   exists: boolean;
 }
 
+// One History entry (monitor/history.rs). Field meaning by kind:
+// proc_start: detail = command line, extra = parent PID
+// proc_end: num = lifetime s (0 unknown), extra = exit code
+// conn_open / conn_close: detail = remote, extra = "TCP local"
+// listen_open / listen_close: detail = local address, extra = protocol
+// high_cpu: num = peak %, extra = seconds it lasted
+// sys: name = provider, detail = message, extra = log, num = event id, level
+export interface HistoryEvent {
+  id: number;
+  ts: number; // unix ms
+  kind: string;
+  pid: number;
+  name: string;
+  path: string;
+  detail: string;
+  extra: string;
+  num: number;
+  level: number; // sys: 1 critical, 2 error, 3 warning
+}
+
 export interface DeviceInfo {
   id: string; // device instance id
   name: string;

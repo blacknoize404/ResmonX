@@ -27,7 +27,7 @@ export function Cpu({ snapshot: s, history }: ViewProps) {
         cell: ({ row }) => (
           <span className="pname">
             <ProcIcon exe={row.original.exe} />
-            {row.original.name}
+            <span className="pname-text">{row.original.name}</span>
           </span>
         ),
       },

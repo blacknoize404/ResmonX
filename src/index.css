@@ -476,24 +476,23 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .cell-clip > .pname,
-  .cell-clip > .tree-cell {
-    display: inline-flex;
+  /* inside a resized column the name shrinks and clips, the icon and tags stay */
+  .cell-clip .tree-cell,
+  .cell-clip .pname {
+    min-width: 0;
   }
-  /* clipped text scrolls while hovered, back and forth */
+  .pname-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .pname > :not(.pname-text) {
+    flex-shrink: 0;
+  }
+  /* clipped text scrolls while hovered (colResize.tsx moves scrollLeft) */
   .marquee {
     text-overflow: clip;
-    animation: marquee var(--mq-dur, 4s) ease-in-out infinite alternate;
-  }
-  @keyframes marquee {
-    0%,
-    15% {
-      text-indent: 0;
-    }
-    85%,
-    100% {
-      text-indent: var(--mq);
-    }
   }
 
   /* core grid */
@@ -1021,6 +1020,10 @@
   .badge-other {
     color: var(--warn);
     background: rgba(255, 167, 38, 0.12);
+  }
+  .badge-crit {
+    color: var(--crit);
+    background: color-mix(in oklab, var(--crit) 12%, transparent);
   }
 
   /* app shell layout */
