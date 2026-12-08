@@ -20,6 +20,7 @@ import { Services } from "@/components/views/Services";
 import { Startup } from "@/components/views/Startup";
 import { Drivers } from "@/components/views/Drivers";
 import { HistoryView } from "@/components/views/HistoryView";
+import { Stats } from "@/components/views/Stats";
 import { SectionSkeleton } from "@/components/ui/skeleton";
 import { ProcessDetail } from "@/components/process/ProcessDetail";
 import { Gpu } from "@/components/views/Gpu";
@@ -59,6 +60,8 @@ function ViewSwitch({
       return <Drivers />;
     case "history":
       return <HistoryView snapshot={snapshot} history={history} />;
+    case "stats":
+      return <Stats />;
     case "gpu":
       return <Gpu snapshot={snapshot} history={history} />;
     case "battery":

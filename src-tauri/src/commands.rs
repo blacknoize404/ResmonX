@@ -300,9 +300,6 @@ pub async fn get_hardware_info() -> Result<crate::monitor::hardware::HardwareInf
         .map_err(|e| e.to_string())
 }
 
-// Startup entries. Reading needs no elevation, so it runs here; changing a
-// machine-wide entry (HKLM, the common Startup folder) goes through the helper
-// when there is one, and the user-scope ones always run here.
 // History log: events newer than `after` (0 = everything kept).
 #[tauri::command]
 pub async fn get_history(app: AppHandle, after: u64) -> Result<Value, String> {
@@ -325,6 +322,28 @@ pub async fn clear_history(app: AppHandle) -> Result<(), String> {
     .await?
 }
 
+// Long-range statistics over the last `range_s` seconds.
+#[tauri::command]
+pub async fn get_stats(app: AppHandle, range_s: u64) -> Result<Value, String> {
+    run(app, move |backend| match backend {
+        Backend::Local(s) => serde_json::to_value(s.stats(range_s)).map_err(|e| e.to_string()),
+        Backend::Remote(c) => c.stats(range_s),
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn clear_stats(app: AppHandle) -> Result<(), String> {
+    run(app, move |backend| match backend {
+        Backend::Local(s) => {
+            s.stats_clear();
+            Ok(())
+        }
+        Backend::Remote(c) => c.stats_clear(),
+    })
+    .await?
+}
+
 // Present devices for the Drivers section's device tree; no elevation needed.
 #[tauri::command]
 pub async fn list_devices() -> Result<Vec<crate::monitor::devices::DeviceInfo>, String> {
@@ -333,6 +352,9 @@ pub async fn list_devices() -> Result<Vec<crate::monitor::devices::DeviceInfo>, 
         .map_err(|e| e.to_string())
 }
 
+// Startup entries. Reading needs no elevation, so it runs here; changing a
+// machine-wide entry (HKLM, the common Startup folder) goes through the helper
+// when there is one, and the user-scope ones always run here.
 #[tauri::command]
 pub async fn list_startup() -> Result<Vec<crate::monitor::startup::StartupItem>, String> {
     tauri::async_runtime::spawn_blocking(crate::monitor::startup::list)

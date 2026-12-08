@@ -714,6 +714,98 @@
   .disk-graph .spark {
     height: 48px;
   }
+  /* Statistics section: min-max band with the average line */
+  .stat-coverage {
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 12px;
+  }
+  .stat-card {
+    margin: 0;
+  }
+  .stat-card figcaption {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .stat-nums {
+    display: flex;
+    gap: 14px;
+    margin: 0;
+    text-align: right;
+  }
+  .stat-nums dt {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .stat-nums dd {
+    margin: 0;
+    font-size: 13px;
+  }
+  .stat-nums .avg dd {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .stat-none {
+    color: var(--muted-foreground);
+  }
+  .stat-chart {
+    position: relative;
+    height: 110px;
+  }
+  .stat-chart svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .stat-axis {
+    stroke: var(--border);
+  }
+  .stat-cursor {
+    stroke: var(--muted-foreground);
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+  }
+  .stat-max {
+    position: absolute;
+    top: 0;
+    left: 2px;
+    font-size: 10px;
+    color: var(--muted-foreground);
+    pointer-events: none;
+  }
+  .stat-tip {
+    position: absolute;
+    top: 4px;
+    margin-left: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    white-space: nowrap;
+    background: var(--popover);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .stat-tip.left {
+    transform: translateX(calc(-100% - 16px));
+  }
+  .stat-tip-time {
+    color: var(--muted-foreground);
+  }
+  .stat-ticks {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--muted-foreground);
+    margin-top: 4px;
+  }
   .part-strip {
     display: flex;
     gap: 3px;

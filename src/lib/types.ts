@@ -205,6 +205,24 @@ export interface DriverInfo {
 // listen_open / listen_close: detail = local address, extra = protocol
 // high_cpu: num = peak %, extra = seconds it lasted
 // sys: name = provider, detail = message, extra = log, num = event id, level
+/** One point of a statistics series (or the whole range); arrays follow
+ * cpu %, memory %, gpu %, disk read, disk write, net down, net up (B/s). */
+export interface StatsAgg {
+  t: number;
+  n: number;
+  avg: number[];
+  lo: number[];
+  hi: number[];
+}
+
+export interface StatsReport {
+  from: number;
+  to: number;
+  step: number;
+  summary: StatsAgg | null;
+  points: StatsAgg[];
+}
+
 export interface HistoryEvent {
   id: number;
   ts: number; // unix ms

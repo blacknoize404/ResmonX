@@ -18,6 +18,7 @@ mod net;
 mod pdh;
 mod procinfo;
 mod procmem;
+pub mod stats;
 mod services;
 pub mod startup;
 mod threads;
@@ -221,6 +222,7 @@ struct Inner {
     services: services::Services,
     layout: DiskLayout,
     history: history::History,
+    stats: stats::Stats,
 }
 
 // What sysinfo refreshes per process: its defaults plus the command line,
@@ -289,6 +291,7 @@ impl MonitorState {
             services: services::Services::new(),
             layout: DiskLayout::default(),
             history: history::History::new(),
+            stats: stats::Stats::new(),
         }))
     }
 }
@@ -309,6 +312,15 @@ impl MonitorState {
 
     pub fn history_clear(&self) {
         self.0.lock().unwrap().history.clear();
+    }
+
+    /// Min / average / max of the headline metrics over the last `range_s` seconds.
+    pub fn stats(&self, range_s: u64) -> stats::StatsReport {
+        self.0.lock().unwrap().stats.report(range_s)
+    }
+
+    pub fn stats_clear(&self) {
+        self.0.lock().unwrap().stats.clear();
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -559,6 +571,17 @@ impl MonitorState {
     let etw_procs = inner.etw.drain_procs();
     inner.history.observe(&processes, &connections, etw_procs);
 
+    let gpus = inner.gpu.snapshot(&names);
+    inner.stats.observe([
+        cpu.usage as f64,
+        memory.used as f64 / memory.total.max(1) as f64 * 100.0,
+        gpus.iter().map(|g| g.utilization).fold(0.0, f64::max),
+        processes.iter().map(|p| p.read_bps as f64).sum(),
+        processes.iter().map(|p| p.write_bps as f64).sum(),
+        nics.iter().map(|n| n.rx_bps as f64).sum(),
+        nics.iter().map(|n| n.tx_bps as f64).sum(),
+    ]);
+
     Snapshot {
         cpu,
         memory,
@@ -568,7 +591,7 @@ impl MonitorState {
         disks,
         physical_disks,
         services: inner.services.collect(),
-        gpus: inner.gpu.snapshot(&names),
+        gpus,
         battery: inner.battery.snapshot(),
         etw: inner.etw.available(),
         net_procs,

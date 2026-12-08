@@ -70,6 +70,8 @@ enum Req {
     Drivers,
     History(u64),
     HistoryClear,
+    Stats(u64),
+    StatsClear,
     Shutdown,
 }
 
@@ -300,6 +302,12 @@ impl PipeClient {
     pub fn history_clear(&self) -> Result<(), String> {
         self.action(Req::HistoryClear)
     }
+    pub fn stats(&self, range_s: u64) -> Result<Value, String> {
+        self.value(Req::Stats(range_s))
+    }
+    pub fn stats_clear(&self) -> Result<(), String> {
+        self.action(Req::StatsClear)
+    }
     pub fn startup_set(&self, id: String, enabled: bool) -> Result<(), String> {
         self.action(Req::StartupSet { id, enabled })
     }
@@ -358,6 +366,11 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         }
         Req::HistoryClear => {
             state.history_clear();
+            Resp::Action(Ok(()))
+        }
+        Req::Stats(range_s) => Resp::Value(serde_json::to_value(state.stats(range_s)).map_err(|e| e.to_string())),
+        Req::StatsClear => {
+            state.stats_clear();
             Resp::Action(Ok(()))
         }
         Req::Drivers => Resp::Value(serde_json::to_value(crate::monitor::drivers::list()).map_err(|e| e.to_string())),

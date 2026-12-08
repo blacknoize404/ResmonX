@@ -32,7 +32,7 @@ pub struct GpuSnapshot {
     name: String,
     vendor: String,
     integrated: bool,
-    utilization: f64,
+    pub(crate) utilization: f64,
     /// busiest engine types this tick, e.g. [("3D", 12.0), ("VideoDecode", 3.0)]
     engines: Vec<(String, f64)>,
     dedicated_used: u64,
