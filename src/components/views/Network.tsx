@@ -14,6 +14,7 @@ import { connFilter, nameOrPid } from "@/lib/filters";
 import { removeFirewallRule } from "@/lib/tauri";
 import type { Connection, FirewallRule, NetProcSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
+import { AdminNotice } from "@/components/layout/AdminButton";
 
 // UDP has no state; TCP listeners report a LISTEN state.
 const isListening = (c: Connection) =>
@@ -233,7 +234,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
         />
         {sub === "proc" &&
           (!s.etw ? (
-            <div className="notice">{t("notice.etwNet")}</div>
+            <AdminNotice text={t("notice.etwNet")} />
           ) : (
             <DataTable
               data={netData}

@@ -63,12 +63,16 @@ ResmonX runs as a single instance: launching it again brings the open window for
 | `--tab <section>` | Open on a section: `overview`, `cpu`, `memory`, `disk`, `network`, `processes`, `gpu`, `battery`, `hardware` or `options` |
 | `--tray` | Start in the tray without showing the window (on a later launch: leave the window as it is) |
 | `--minimized` | Show the window minimized on the taskbar |
+| `--no-elevate` | Open without the UAC prompt; admin mode can still be enabled from the app (first launch only) |
+| `--no-updates` | No update check and no update button, whatever Options says (first launch only) |
 
 For example, `resmonx.exe --tab processes` opens the process list, or switches the open window to it.
 
 ### Elevation (UAC prompt)
 
-The window itself runs unelevated; at startup ResmonX asks for elevation (UAC) to spawn a helper copy of the executable that does the monitoring and serves it over a named pipe. ETW-backed data — **per-process network traffic** and **per-file disk activity** — only appears with the elevated helper. If you decline the prompt, those two sections show a notice and the rest of the app works normally. Without it, **In use** only lists the files of your own processes. Suspending or ending protected system processes needs elevation too, as does everything under [Network control](#network-control): closing a connection and adding block rules both go through the elevated helper.
+The window itself runs unelevated; at startup ResmonX asks for elevation (UAC) to spawn a helper copy of the executable that does the monitoring and serves it over a named pipe. ETW-backed data — **per-process network traffic** and **per-file disk activity** — only appears with the elevated helper. If you decline the prompt, those two sections show a notice and the rest of the app works normally. Without it, **In use** only lists the files of your own processes.
+
+The prompt can wait until you need it: turn off **Ask for admin rights at startup** in Options (or launch with `--no-elevate`) and ResmonX opens without UAC. An **Enable admin mode** button then sits in the top bar and in those notices; it starts the helper on the spot, without restarting the app. Suspending or ending protected system processes needs elevation too, as does everything under [Network control](#network-control): closing a connection and adding block rules both go through the elevated helper.
 
 ## Tech stack
 

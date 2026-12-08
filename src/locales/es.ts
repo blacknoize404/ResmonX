@@ -111,8 +111,8 @@ export const es = {
   "batt.saverOff": "Desactivado",
   "na": "n/d",
 
-  "notice.etwDisk": "Ejecuta ResmonX como administrador para ver la actividad de disco por archivo.",
-  "notice.etwNet": "Ejecuta ResmonX como administrador para ver la actividad de red por proceso.",
+  "notice.etwDisk": "La actividad de disco por archivo necesita permisos de administrador.",
+  "notice.etwNet": "La actividad de red por proceso necesita permisos de administrador.",
   "notice.noRules":
     "No hay bloqueos activos. Se crean desde el menú contextual de un proceso o una conexión, y desaparecen al cerrar ResmonX.",
   "fw.kindProcess": "Proceso",
@@ -305,4 +305,15 @@ export const es = {
   "hw.copied": "Ficha copiada al portapapeles",
   "hw.loading": "Leyendo el hardware…",
   "hw.error": "No se pudo leer el hardware: {e}",
+
+  "admin.button": "Activar modo administrador",
+  "admin.hint": "ResmonX funciona sin permisos de administrador: faltan la red por proceso, el disco por archivo, el control de red y las acciones sobre procesos protegidos. Pulsa para pedir permiso (UAC).",
+  "admin.ok": "Modo administrador activado",
+  "admin.cancelled": "Se rechazó el permiso de administrador; ResmonX sigue sin él",
+  "admin.failed": "No se pudo activar el modo administrador",
+  "opt.elevate": "Pedir permisos de administrador al abrir",
+  "opt.elevateHint": "Si lo desactivas, ResmonX abre sin aviso de UAC y puedes activar el modo administrador cuando lo necesites. Se aplica la próxima vez que se abra.",
+  "opt.updates": "Buscar actualizaciones",
+  "opt.updatesHint": "Comprueba al abrir si hay una versión nueva y muestra el botón para instalarla.",
+  "opt.updatesLocked": "Desactivado por la línea de comandos (--no-updates).",
 } as const;

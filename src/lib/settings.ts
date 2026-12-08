@@ -10,6 +10,7 @@ export interface Settings {
   processTree: boolean; // process tables grouped by parent
   heatmap: boolean; // tinted numeric cells by intensity
   groupApps: boolean; // sorted by name, process tables split into apps / background
+  checkUpdates: boolean; // look for a new version at startup + show the update button
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   processTree: false,
   heatmap: true,
   groupApps: true,
+  checkUpdates: true,
 };
 
 export const POLL_CHOICES = [1000, 1500, 2000, 3000, 5000];

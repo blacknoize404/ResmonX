@@ -2,7 +2,7 @@ mod commands;
 mod ipc;
 mod monitor;
 
-use commands::Backend;
+use commands::{Backend, Shared};
 use monitor::MonitorState;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -42,12 +42,16 @@ const TABS: [&str; 10] = [
 
 /// What the command line asks for, on a first launch or forwarded by a second one:
 /// `--tab <section>`, `--tray` (stay in the tray; `--autostart` implies it) and
-/// `--minimized`. With none of them the window is shown and focused.
+/// `--minimized`. With none of them the window is shown and focused. Only the
+/// first launch's `--no-elevate` (skip the UAC prompt at startup) and
+/// `--no-updates` (no update check or button) count.
 #[derive(Default)]
 struct LaunchArgs {
     tab: Option<String>,
     tray: bool,
     minimized: bool,
+    no_elevate: bool,
+    no_updates: bool,
 }
 
 fn parse_launch(args: &[String]) -> LaunchArgs {
@@ -57,7 +61,58 @@ fn parse_launch(args: &[String]) -> LaunchArgs {
             .filter(|t| TABS.contains(&t.as_str())),
         tray: args.iter().any(|a| a == "--tray" || a == "--autostart"),
         minimized: args.iter().any(|a| a == "--minimized"),
+        no_elevate: args.iter().any(|a| a == "--no-elevate"),
+        no_updates: args.iter().any(|a| a == "--no-updates"),
     }
+}
+
+// Preferences Rust needs before the page loads, in <app config dir>/launch.json.
+// The rest of the settings live in the frontend's localStorage.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct LaunchConfig {
+    elevate_on_start: bool,
+}
+
+impl Default for LaunchConfig {
+    fn default() -> Self {
+        Self { elevate_on_start: true }
+    }
+}
+
+fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    app.path().app_config_dir().ok().map(|d| d.join("launch.json"))
+}
+
+fn read_config(app: &AppHandle) -> LaunchConfig {
+    config_path(app)
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_elevate_on_start(app: AppHandle) -> bool {
+    read_config(&app).elevate_on_start
+}
+
+#[tauri::command]
+fn set_elevate_on_start(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let path = config_path(&app).ok_or("no config dir")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string(&LaunchConfig { elevate_on_start: enabled })
+        .map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())
+}
+
+// Started with --no-updates (e.g. by a package manager that owns the binary).
+struct UpdatesLocked(bool);
+
+#[tauri::command]
+fn updates_locked(locked: State<UpdatesLocked>) -> bool {
+    locked.0
 }
 
 // Tab asked for on the first launch, parked before any window exists. The page
@@ -91,12 +146,13 @@ fn apply_launch(app: &AppHandle, launch: &LaunchArgs, first: bool) {
     }
 }
 
-// If already elevated (e.g. dev in an admin terminal), monitor in-process.
-// Otherwise spawn the elevated helper and talk over the pipe; if the user
-// cancels the UAC prompt or it can't connect, fall back to local unelevated
-// (everything but ETW).
-fn start_backend() -> Backend {
-    if ipc::is_elevated() {
+// If already elevated (e.g. dev in an admin terminal), or told not to ask,
+// monitor in-process. Otherwise spawn the elevated helper and talk over the
+// pipe; if the user cancels the UAC prompt or it can't connect, fall back to
+// local unelevated (everything but ETW). The `elevate` command can still
+// start the helper later.
+fn start_backend(elevate: bool) -> Backend {
+    if ipc::is_elevated() || !elevate {
         return Backend::Local(MonitorState::new());
     }
     let pipe = ipc::gen_pipe_name();
@@ -237,6 +293,7 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .manage(PendingTab(Mutex::new(launch.tab.clone())))
+        .manage(UpdatesLocked(launch.no_updates))
         .on_window_event(|window, event| {
             // Closing the main window minimizes to tray instead of quitting;
             // "Salir" in the tray is the only real exit.
@@ -250,7 +307,8 @@ pub fn run() {
         .setup(move |app| {
             // Here rather than before the builder, so only the instance that
             // survives the single-instance check spawns the helper (and asks UAC).
-            app.manage(start_backend());
+            let elevate = !launch.no_elevate && read_config(app.handle()).elevate_on_start;
+            app.manage(Shared::new(start_backend(elevate)));
             // The window is created hidden (tauri.conf.json); show it unless the
             // launch asks for the tray (autostart does).
             apply_launch(app.handle(), &launch, true);
@@ -331,6 +389,11 @@ pub fn run() {
             set_autostart,
             set_ui_language,
             take_launch_tab,
+            commands::get_admin_status,
+            commands::elevate,
+            get_elevate_on_start,
+            set_elevate_on_start,
+            updates_locked,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

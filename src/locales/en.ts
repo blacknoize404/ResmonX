@@ -113,8 +113,8 @@ export const en: Record<keyof typeof es, string> = {
   "batt.saverOff": "Off",
   "na": "n/a",
 
-  "notice.etwDisk": "Run ResmonX as administrator to see per-file disk activity.",
-  "notice.etwNet": "Run ResmonX as administrator to see per-process network activity.",
+  "notice.etwDisk": "Per-file disk activity needs admin rights.",
+  "notice.etwNet": "Per-process network activity needs admin rights.",
   "notice.noRules":
     "No active blocks. Create them from the context menu of a process or a connection; they disappear when ResmonX exits.",
   "fw.kindProcess": "Process",
@@ -305,4 +305,15 @@ export const en: Record<keyof typeof es, string> = {
   "hw.copied": "Specs copied to the clipboard",
   "hw.loading": "Reading hardware…",
   "hw.error": "Could not read the hardware: {e}",
+
+  "admin.button": "Enable admin mode",
+  "admin.hint": "ResmonX is running without admin rights: per-process network, per-file disk activity, network control and actions on protected processes are off. Click to ask for them (UAC).",
+  "admin.ok": "Admin mode enabled",
+  "admin.cancelled": "Admin rights were declined; ResmonX keeps running without them",
+  "admin.failed": "Could not enable admin mode",
+  "opt.elevate": "Ask for admin rights at startup",
+  "opt.elevateHint": "When off, ResmonX opens without a UAC prompt and you can enable admin mode when you need it. Takes effect the next time it opens.",
+  "opt.updates": "Check for updates",
+  "opt.updatesHint": "Checks for a new version at startup and shows the button to install it.",
+  "opt.updatesLocked": "Turned off from the command line (--no-updates).",
 };

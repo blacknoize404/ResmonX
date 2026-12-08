@@ -8,6 +8,7 @@ import { ProcIcon } from "@/components/tables/ProcIcon";
 import { Subtabs } from "@/components/layout/Subtabs";
 import { OpenFiles } from "@/components/disk/OpenFiles";
 import { Storage } from "@/components/disk/Storage";
+import { AdminNotice } from "@/components/layout/AdminButton";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
@@ -166,7 +167,7 @@ export function Disk({ snapshot: s, history }: ViewProps) {
         {sub === "open" && <OpenFiles s={s} />}
         {sub === "files" &&
           (!s.etw ? (
-            <div className="notice">{t("notice.etwDisk")}</div>
+            <AdminNotice text={t("notice.etwDisk")} />
           ) : (
             <DataTable
               data={fileRows}

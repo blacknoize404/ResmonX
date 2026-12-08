@@ -11,7 +11,13 @@ import {
   useSettings,
 } from "@/lib/settings";
 import { TITLES, type TabId } from "@/lib/tabs";
-import { getAutostart, setAutostart } from "@/lib/tauri";
+import {
+  getAutostart,
+  getElevateOnStart,
+  setAutostart,
+  setElevateOnStart,
+  updatesLocked,
+} from "@/lib/tauri";
 
 // label + explanation on the left, its control on the right
 function Setting({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -30,10 +36,12 @@ function Switch({
   checked,
   onChange,
   label,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label: string;
+  disabled?: boolean;
 }) {
   return (
     <input
@@ -41,6 +49,7 @@ function Switch({
       role="switch"
       aria-label={label}
       className="opt-switch"
+      disabled={disabled}
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
     />
@@ -54,6 +63,23 @@ export function Options() {
   const st = useSettings();
   const alerts = useAlertSettings();
   const [autostart, setAutostartState] = useState(false);
+  const [elevateOnStart, setElevateOnStartState] = useState(true);
+  const [locked, setLocked] = useState(false);
+
+  // stored by the backend (it needs them before the page loads)
+  useEffect(() => {
+    void getElevateOnStart().then(setElevateOnStartState);
+    void updatesLocked().then(setLocked);
+  }, []);
+
+  const toggleElevate = async (on: boolean) => {
+    setElevateOnStartState(on);
+    try {
+      await setElevateOnStart(on);
+    } catch {
+      setElevateOnStartState(await getElevateOnStart());
+    }
+  };
 
   // the tray menu can toggle autostart too: read it when the section opens
   useEffect(() => {
@@ -89,6 +115,24 @@ export function Options() {
             label={t("settings.autostart")}
             checked={autostart}
             onChange={(v) => void toggleAutostart(v)}
+          />
+        </Setting>
+        <Setting label={t("opt.elevate")} hint={t("opt.elevateHint")}>
+          <Switch
+            label={t("opt.elevate")}
+            checked={elevateOnStart}
+            onChange={(v) => void toggleElevate(v)}
+          />
+        </Setting>
+        <Setting
+          label={t("opt.updates")}
+          hint={locked ? t("opt.updatesLocked") : t("opt.updatesHint")}
+        >
+          <Switch
+            label={t("opt.updates")}
+            checked={st.checkUpdates && !locked}
+            disabled={locked}
+            onChange={(v) => updateSettings({ checkUpdates: v })}
           />
         </Setting>
         <Setting label={t("opt.startTab")} hint={t("opt.startTabHint")}>
