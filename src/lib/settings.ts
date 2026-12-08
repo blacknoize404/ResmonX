@@ -9,6 +9,9 @@ export interface Settings {
   coreView: "bars" | "graphs"; // CPU logical cores: load bars or mini graphs
   processTree: boolean; // process tables grouped by parent
   heatmap: boolean; // tinted numeric cells by intensity
+  // per table (DataTable columnsKey): column ids the user chose to show / hide;
+  // columns missing from both follow the table's defaults
+  columns: Record<string, Record<string, boolean>>;
   groupApps: boolean; // sorted by name, process tables split into apps / background
   checkUpdates: boolean; // look for a new version at startup + show the update button
 }
@@ -21,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heatmap: true,
   groupApps: true,
   checkUpdates: true,
+  columns: {},
 };
 
 export const POLL_CHOICES = [1000, 1500, 2000, 3000, 5000];

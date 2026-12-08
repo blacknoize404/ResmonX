@@ -344,4 +344,12 @@ export const es = {
   "hw.exportFailed": "No se pudo guardar: {e}",
   "report.title": "Ficha del equipo",
   "report.generated": "Generado con ResmonX {v} · {date}",
+  "table.columns": "Columnas",
+  "table.columnsReset": "Restablecer columnas",
+  "col.user": "Usuario",
+  "col.descr": "Descripción",
+  "col.company": "Compañía",
+  "col.cmdline": "Línea de comandos",
+  "col.path": "Ruta",
+  "col.started": "Inicio",
 } as const;

@@ -38,6 +38,11 @@ export interface ProcessSnapshot {
   window_pid: number; // process owning that app window (itself or an ancestor); 0 = none
   hung: boolean; // its own window is not responding
   suspended: boolean; // every thread suspended (by ResmonX, another tool or Windows)
+  user: string; // owning account; empty when out of reach
+  description: string; // exe FileDescription
+  company: string; // exe CompanyName
+  cmdline: string; // capped at ~2 KB
+  start_time: number; // unix seconds
 }
 
 export interface NicSnapshot {

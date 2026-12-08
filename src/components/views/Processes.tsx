@@ -5,7 +5,7 @@ import { ProcName } from "@/components/tables/ProcName";
 import { NewTaskButton } from "@/components/process/NewTask";
 import { fmtBytes, heat } from "@/lib/format";
 import { useI18n } from "@/lib/i18n";
-import { nameOrPid } from "@/lib/filters";
+import { procFilter } from "@/lib/filters";
 import { colMax, PROC_TREE, useProcGroups } from "@/lib/procTree";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { Segmented } from "@/components/layout/Segmented";
@@ -17,6 +17,19 @@ const TREE = {
   ...PROC_TREE,
   sum: ["threads", "cpu", "memory", "virtual_memory", "read_bps", "write_bps"] as const,
 };
+
+// columns the "Columns" picker offers but the table starts without
+const HIDDEN_BY_DEFAULT = ["company", "start_time", "exe", "cmdline"];
+
+// start time: just the time today, the date too before that
+function fmtStarted(unix: number): string {
+  if (!unix) return "";
+  const d = new Date(unix * 1000);
+  const today = d.toDateString() === new Date().toDateString();
+  return today
+    ? d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
+    : d.toLocaleString(undefined, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
 
 export function Processes({ snapshot: s }: ViewProps) {
   const { t } = useI18n();
@@ -32,9 +45,17 @@ export function Processes({ snapshot: s }: ViewProps) {
       {
         accessorKey: "name",
         header: t("col.process"),
+        enableHiding: false,
         cell: ({ row }) => <ProcName p={row.original} />,
       },
+      {
+        accessorKey: "description",
+        header: t("col.descr"),
+        meta: { path: true },
+        cell: ({ row }) => <span title={row.original.description}>{row.original.description}</span>,
+      },
       { accessorKey: "pid", header: "PID", sortDescFirst: true, meta: { num: true } },
+      { accessorKey: "user", header: t("col.user") },
       { accessorKey: "threads", header: t("col.threads"), sortDescFirst: true, meta: { num: true } },
       {
         accessorKey: "cpu",
@@ -71,6 +92,26 @@ export function Processes({ snapshot: s }: ViewProps) {
         meta: { num: true, cellStyle: (r) => heat(r.write_bps / maxWrite) },
         cell: ({ row }) => fmtBytes(row.original.write_bps, "/s"),
       },
+      { accessorKey: "company", header: t("col.company") },
+      {
+        accessorKey: "start_time",
+        header: t("col.started"),
+        sortDescFirst: true,
+        meta: { num: true },
+        cell: ({ row }) => fmtStarted(row.original.start_time),
+      },
+      {
+        accessorKey: "exe",
+        header: t("col.path"),
+        meta: { path: true },
+        cell: ({ row }) => <span title={row.original.exe}>{row.original.exe}</span>,
+      },
+      {
+        accessorKey: "cmdline",
+        header: t("col.cmdline"),
+        meta: { path: true },
+        cell: ({ row }) => <span title={row.original.cmdline}>{row.original.cmdline}</span>,
+      },
     ],
     [maxMem, maxRead, maxWrite, t],
   );
@@ -85,10 +126,12 @@ export function Processes({ snapshot: s }: ViewProps) {
         data={s.processes}
         columns={columns}
         initialSorting={[{ id: "cpu", desc: true }]}
-        filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
+        filter={{ placeholder: t("filter.processes"), fn: procFilter }}
         rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined })}
         rowClass={(r) => (r.suspended ? "row-suspended" : undefined)}
         getRowId={(r) => String(r.pid)}
+        columnsKey="processes"
+        hiddenByDefault={HIDDEN_BY_DEFAULT}
         tree={processTree ? TREE : undefined}
         groups={groupApps ? groups : undefined}
       />

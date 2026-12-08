@@ -10,12 +10,15 @@ import {
   type Row,
   type RowData,
   type SortingState,
+  type VisibilityState,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useProcessMenu } from "@/components/process/ProcessMenu";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { updateSettings, useSettings } from "@/lib/settings";
+import { ColumnPicker } from "./ColumnPicker";
 import type { CtxTarget } from "@/lib/types";
 
 // Column meta: right-align, path ellipsis, and per-cell heatmap background.
@@ -46,6 +49,10 @@ interface DataTableProps<T> {
   // While sorted by `column`, split the rows under one heading per label; `of`
   // gives a row's label index. A tree branch goes to the lowest index among its rows.
   groups?: { column: string; of: (row: T) => number; labels: string[] };
+  // Adds a "Columns" picker; the choice is saved in settings under this key.
+  // hiddenByDefault: column ids that start hidden.
+  columnsKey?: string;
+  hiddenByDefault?: string[];
 }
 
 // Splits rows into roots + a children map. A row whose parent is missing is a
@@ -136,6 +143,8 @@ export function DataTable<T>({
   getRowId,
   tree,
   groups,
+  columnsKey,
+  hiddenByDefault,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   // everything starts expanded; collapsing a branch is remembered by row id
@@ -159,10 +168,24 @@ export function DataTable<T>({
     return sumTree(roots, children, id, tree.sum);
   }, [treeOn, tree, getRowId, filtered]);
 
+  // defaults, then whatever the user picked for this table
+  const { columns: savedColumns } = useSettings();
+  const visibility = useMemo<VisibilityState>(
+    () => ({
+      ...Object.fromEntries((hiddenByDefault ?? []).map((id) => [id, false])),
+      ...(columnsKey ? savedColumns[columnsKey] : undefined),
+    }),
+    [hiddenByDefault, columnsKey, savedColumns],
+  );
+  const saveVisibility = (next: VisibilityState) => {
+    if (columnsKey) updateSettings({ columns: { ...savedColumns, [columnsKey]: next } });
+  };
+
   const table = useReactTable({
     data: shaped ? shaped.roots : filtered,
     columns,
-    state: { sorting, expanded },
+    state: { sorting, expanded, columnVisibility: visibility },
+    onColumnVisibilityChange: (u) => saveVisibility(typeof u === "function" ? u(visibility) : u),
     onSortingChange: setSorting,
     onExpandedChange: setExpanded,
     getSubRows: shaped && getRowId ? (r) => shaped.children.get(getRowId(r, 0)) : undefined,
@@ -174,13 +197,26 @@ export function DataTable<T>({
 
   return (
     <>
-      {filter && (
-        <Input
-          className="mb-3 max-w-sm"
-          placeholder={filter.placeholder}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+      {(filter || columnsKey) && (
+        <div className="table-toolbar">
+          {filter && (
+            <Input
+              className="max-w-sm"
+              placeholder={filter.placeholder}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          )}
+          {columnsKey && (
+            <ColumnPicker
+              table={table}
+              onReset={() => {
+                const { [columnsKey]: _, ...rest } = savedColumns;
+                updateSettings({ columns: rest });
+              }}
+            />
+          )}
+        </div>
       )}
       <div className="table-wrap">
         <table className="rx-table">

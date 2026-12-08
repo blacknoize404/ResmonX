@@ -344,4 +344,12 @@ export const en: Record<keyof typeof es, string> = {
   "hw.exportFailed": "Could not save it: {e}",
   "report.title": "System spec sheet",
   "report.generated": "Generated with ResmonX {v} · {date}",
+  "table.columns": "Columns",
+  "table.columnsReset": "Reset columns",
+  "col.user": "User",
+  "col.descr": "Description",
+  "col.company": "Company",
+  "col.cmdline": "Command line",
+  "col.path": "Path",
+  "col.started": "Started",
 };

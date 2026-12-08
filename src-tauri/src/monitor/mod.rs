@@ -11,6 +11,7 @@ mod gpu;
 pub mod icons;
 mod net;
 mod pdh;
+mod procinfo;
 mod procmem;
 mod services;
 mod threads;
@@ -19,7 +20,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Instant;
-use sysinfo::{Disks, Networks, ProcessesToUpdate, System};
+use sysinfo::{Disks, Networks, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 #[derive(Serialize)]
 pub struct CpuSnapshot {
@@ -68,6 +69,14 @@ pub struct ProcessSnapshot {
     hung: bool,
     /// every thread is suspended (by ResmonX, another tool or Windows)
     suspended: bool,
+    /// owning account ("SYSTEM", the user…); empty if the token is out of reach
+    user: String,
+    /// FileDescription / CompanyName of the exe
+    description: String,
+    company: String,
+    cmdline: String,
+    /// unix seconds
+    start_time: u64,
 }
 
 #[derive(Serialize)]
@@ -202,7 +211,42 @@ struct Inner {
     last: Instant,
     // mount -> ejectable; probed once per mount (an IOCTL per drive per tick is waste)
     ejectable: HashMap<String, bool>,
+    procinfo: procinfo::Cache,
     layout: DiskLayout,
+}
+
+// What sysinfo refreshes per process: its defaults plus the command line,
+// which (like the exe path) is read once, when the process first shows up.
+fn proc_refresh() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
+        .with_memory()
+        .with_cpu()
+        .with_disk_usage()
+        .with_exe(UpdateKind::OnlyIfNotSet)
+        .with_cmd(UpdateKind::OnlyIfNotSet)
+        .with_tasks()
+}
+
+// Arguments as one line, quoting the ones with spaces; capped, since a
+// browser helper's line can run to kilobytes and every byte crosses the pipe.
+fn cmdline(args: &[std::ffi::OsString]) -> String {
+    let mut line = args
+        .iter()
+        .map(|a| {
+            let a = a.to_string_lossy();
+            if a.contains(' ') && !a.starts_with('"') { format!("\"{a}\"") } else { a.into_owned() }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    if line.len() > 2048 {
+        let mut cut = 2048;
+        while !line.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        line.truncate(cut);
+        line.push('…');
+    }
+    line
 }
 
 /// "C:\" -> "C:" (PDH LogicalDisk instance).
@@ -215,7 +259,7 @@ impl MonitorState {
         let mut sys = System::new();
         sys.refresh_cpu_all();
         sys.refresh_memory();
-        sys.refresh_processes(ProcessesToUpdate::All, true);
+        sys.refresh_processes_specifics(ProcessesToUpdate::All, true, proc_refresh());
         let disks = Disks::new_with_refreshed_list();
         let instances: Vec<String> = disks
             .list()
@@ -233,6 +277,7 @@ impl MonitorState {
             etw: etw::EtwMonitor::new(),
             last: Instant::now(),
             ejectable: HashMap::new(),
+            procinfo: procinfo::Cache::default(),
             layout: DiskLayout::default(),
         }))
     }
@@ -246,7 +291,7 @@ impl MonitorState {
 
     inner.sys.refresh_cpu_all();
     inner.sys.refresh_memory();
-    inner.sys.refresh_processes(ProcessesToUpdate::All, true);
+    inner.sys.refresh_processes_specifics(ProcessesToUpdate::All, true, proc_refresh());
     inner.networks.refresh(true);
     // re-lists too (true): drives plugged in or removed show up
     inner.disks.refresh(true);
@@ -302,6 +347,7 @@ impl MonitorState {
         .iter()
         .map(|(pid, p)| (pid.as_u32(), p.start_time()))
         .collect();
+    let procinfo = &mut inner.procinfo;
     let mut processes: Vec<ProcessSnapshot> = inner
         .sys
         .processes()
@@ -317,6 +363,8 @@ impl MonitorState {
                 })
                 .unwrap_or(0);
             let du = p.disk_usage();
+            let exe = p.exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+            let info = procinfo.exe(&exe);
             let pid = p.pid().as_u32();
             // if sysinfo couldn't read the memory (0), use the system working set
             let mem = p.memory();
@@ -324,10 +372,12 @@ impl MonitorState {
             ProcessSnapshot {
                 pid,
                 name: p.name().to_string_lossy().into_owned(),
-                exe: p
-                    .exe()
-                    .map(|e| e.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
+                user: procinfo.user(pid, p.start_time()),
+                description: info.description,
+                company: info.company,
+                cmdline: cmdline(p.cmd()),
+                start_time: p.start_time(),
+                exe,
                 cpu: p.cpu_usage() / cores as f32,
                 memory,
                 virtual_memory: p.virtual_memory(),
@@ -342,6 +392,9 @@ impl MonitorState {
             }
         })
         .collect();
+    let live: std::collections::HashSet<(u32, u64)> =
+        processes.iter().map(|p| (p.pid, p.start_time)).collect();
+    inner.procinfo.prune(&live);
     // helpers of an app (same exe, below the windowed process) join its group
     let info: HashMap<u32, (u32, String, u32)> =
         processes.iter().map(|p| (p.pid, (p.parent, p.exe.clone(), p.window_pid))).collect();
