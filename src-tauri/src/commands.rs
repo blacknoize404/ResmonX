@@ -185,6 +185,16 @@ pub async fn close_file_handle(
     }
 }
 
+/// Service action: start, stop, restart, or a start type (auto, delayed,
+/// manual, disabled).
+#[tauri::command]
+pub fn service_control(backend: State<Shared>, name: String, action: String) -> Result<(), String> {
+    match &*backend.get() {
+        Backend::Local(s) => s.service_control(&name, &action),
+        Backend::Remote(c) => c.service(name, action),
+    }
+}
+
 // Priority class by name: realtime, high, above, normal, below, idle.
 #[tauri::command]
 pub fn get_priority(backend: State<Shared>, pid: u32) -> Result<Value, String> {

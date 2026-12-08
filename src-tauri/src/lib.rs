@@ -36,9 +36,9 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 }
 
 // Sections a launch can open with --tab (TabId in src/lib/tabs.ts).
-const TABS: [&str; 10] = [
-    "overview", "cpu", "memory", "disk", "network", "processes", "gpu", "battery", "hardware",
-    "options",
+const TABS: [&str; 11] = [
+    "overview", "cpu", "memory", "disk", "network", "processes", "services", "gpu", "battery",
+    "hardware", "options",
 ];
 
 /// What the command line asks for, on a first launch or forwarded by a second one:
@@ -396,6 +396,7 @@ pub fn run() {
             get_elevate_on_start,
             set_elevate_on_start,
             updates_locked,
+            commands::service_control,
             commands::get_priority,
             commands::set_priority,
             commands::switch_to_window,

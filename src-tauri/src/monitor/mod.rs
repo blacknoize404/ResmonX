@@ -212,6 +212,7 @@ struct Inner {
     // mount -> ejectable; probed once per mount (an IOCTL per drive per tick is waste)
     ejectable: HashMap<String, bool>,
     procinfo: procinfo::Cache,
+    services: services::Services,
     layout: DiskLayout,
 }
 
@@ -278,12 +279,21 @@ impl MonitorState {
             last: Instant::now(),
             ejectable: HashMap::new(),
             procinfo: procinfo::Cache::default(),
+            services: services::Services::new(),
             layout: DiskLayout::default(),
         }))
     }
 }
 
 impl MonitorState {
+    /// Start, stop, restart a service or change its start type; its cached
+    /// configuration is re-read on the next tick.
+    pub fn service_control(&self, name: &str, action: &str) -> Result<(), String> {
+        let r = services::control(name, action);
+        self.0.lock().unwrap().services.invalidate(name);
+        r
+    }
+
     pub fn snapshot(&self) -> Snapshot {
     let inner = &mut *self.0.lock().unwrap();
     let elapsed = inner.last.elapsed().as_secs_f64().max(0.2);
@@ -536,7 +546,7 @@ impl MonitorState {
         connections: net::collect(&names),
         disks,
         physical_disks,
-        services: services::collect(),
+        services: inner.services.collect(),
         gpus: inner.gpu.snapshot(&names),
         battery: inner.battery.snapshot(),
         etw: inner.etw.available(),

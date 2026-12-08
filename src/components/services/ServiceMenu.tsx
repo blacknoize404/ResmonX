@@ -1,0 +1,181 @@
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import { toast } from "sonner";
+import { useConfirm } from "@/components/process/ConfirmProvider";
+import { Item, PANEL, Separator, fitFlyout, fitMenu } from "@/components/process/menuParts";
+import { requestAdmin, useAdmin } from "@/lib/admin";
+import { useI18n, type MsgKey } from "@/lib/i18n";
+import { serviceControl, writeText } from "@/lib/tauri";
+import type { ServiceSnapshot } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export const START_TYPES: { id: string; key: MsgKey }[] = [
+  { id: "auto", key: "svc.start.auto" },
+  { id: "delayed", key: "svc.start.delayed" },
+  { id: "manual", key: "svc.start.manual" },
+  { id: "disabled", key: "svc.start.disabled" },
+];
+
+/**
+ * Right-click menu for service rows: start / stop / restart by state, the
+ * start type as a submenu, copy the name. Returns the opener for DataTable's
+ * `onRowMenu` and the menu element to render once per view.
+ */
+export function useServiceMenu() {
+  const { t } = useI18n();
+  const confirm = useConfirm();
+  const { elevated } = useAdmin();
+  const [at, setAt] = useState<{ x: number; y: number; svc: ServiceSnapshot } | null>(null);
+  const [pos, setPos] = useState({ left: 0, top: 0 });
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
+  const [subPos, setSubPos] = useState({ left: 0, top: 0 });
+  const ref = useRef<HTMLDivElement>(null);
+  const subRef = useRef<HTMLDivElement>(null);
+
+  const open = useCallback((svc: ServiceSnapshot, e: ReactMouseEvent) => {
+    e.preventDefault();
+    setAt({ x: e.clientX, y: e.clientY, svc });
+    setAnchor(null);
+  }, []);
+  const close = useCallback(() => {
+    setAt(null);
+    setAnchor(null);
+  }, []);
+
+  useEffect(() => {
+    if (!at) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("scroll", close, true);
+    };
+  }, [at, close]);
+
+  useLayoutEffect(() => {
+    if (at && ref.current) setPos(fitMenu(at.x, at.y, ref.current));
+  }, [at]);
+  useLayoutEffect(() => {
+    if (anchor && subRef.current) setSubPos(fitFlyout(anchor, subRef.current));
+  }, [anchor]);
+
+  const run = async (svc: ServiceSnapshot, action: string) => {
+    const name = svc.display || svc.name;
+    if (action === "copy") {
+      await writeText(svc.name);
+      toast.success(t("toast.copied"));
+      return;
+    }
+    if (action === "stop" && !(await confirm(t("svc.confirmStop", { name })))) return;
+    if (action === "restart" && !(await confirm(t("svc.confirmRestart", { name })))) return;
+    if (action === "disabled" && !(await confirm(t("svc.confirmDisable", { name })))) return;
+    try {
+      await serviceControl(svc.name, action);
+      const done: Record<string, MsgKey> = {
+        start: "svc.started",
+        stop: "svc.stoppedToast",
+        restart: "svc.restarting",
+      };
+      toast.success(t(done[action] ?? "svc.startTypeSet", { name }));
+    } catch (e) {
+      // without the helper Windows refuses: point at admin mode
+      if (elevated === false) {
+        toast.error(t("svc.needAdmin", { name }), {
+          action: {
+            label: t("admin.button"),
+            onClick: () =>
+              void requestAdmin({
+                ok: t("admin.ok"),
+                cancelled: t("admin.cancelled"),
+                failed: t("admin.failed"),
+              }),
+          },
+        });
+      } else {
+        toast.error(`${t("svc.failed", { name })}: ${e}`);
+      }
+    }
+  };
+
+  const act = (action: string) => {
+    const svc = at?.svc;
+    close();
+    if (svc) void run(svc, action);
+  };
+
+  const svc = at?.svc;
+  const running = svc?.state === "running";
+  const stopped = svc?.state === "stopped";
+  const menu = svc ? (
+    <>
+      <div
+        ref={ref}
+        role="menu"
+        className={PANEL}
+        style={{ left: pos.left, top: pos.top }}
+        onClick={(e) => e.stopPropagation()}
+        onContextMenu={(e) => e.preventDefault()}
+        onMouseOver={(e) => {
+          if (!(e.target as HTMLElement).closest("[data-sub]")) setAnchor(null);
+        }}
+      >
+        {stopped && (
+          <Item disabled={svc.start_type === "disabled"} onClick={() => act("start")}>
+            {t("svc.start")}
+          </Item>
+        )}
+        {running && (
+          <>
+            <Item destructive onClick={() => act("stop")}>
+              {t("svc.stop")}
+            </Item>
+            <Item onClick={() => act("restart")}>{t("svc.restart")}</Item>
+          </>
+        )}
+        {(stopped || running) && <Separator />}
+        <Item
+          sub
+          active={!!anchor}
+          onMouseEnter={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+          onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+        >
+          {t("svc.startType")}
+        </Item>
+        <Separator />
+        <Item onClick={() => act("copy")}>{t("svc.copyName")}</Item>
+      </div>
+      {anchor && (
+        <div
+          ref={subRef}
+          role="menu"
+          aria-label={t("svc.startType")}
+          className={cn(PANEL, "min-w-56")}
+          style={{ left: subPos.left, top: subPos.top }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {START_TYPES.map((s) => (
+            <Item key={s.id} onClick={() => act(s.id)}>
+              <span className="mr-2 inline-block w-3" aria-hidden="true">
+                {svc.start_type === s.id ? "✓" : ""}
+              </span>
+              {svc.start_type === s.id && <span className="sr-only">{t("prio.current")}</span>}
+              {t(s.key)}
+            </Item>
+          ))}
+        </div>
+      )}
+    </>
+  ) : null;
+
+  return { open, menu };
+}

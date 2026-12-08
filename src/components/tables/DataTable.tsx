@@ -41,6 +41,8 @@ interface DataTableProps<T> {
   rowTarget?: (row: T) => CtxTarget | null;
   // extra class for a row's <tr>, for state such as a suspended process
   rowClass?: (row: T) => string | undefined;
+  // right-click menu for rows that aren't processes (services…)
+  onRowMenu?: (row: T, e: React.MouseEvent) => void;
   getRowId?: (row: T, index: number) => string;
   // tree mode: rows nest under the row whose id parentId returns (needs getRowId).
   // Ignored while the filter has a query, so matches never hide inside a parent.
@@ -140,6 +142,7 @@ export function DataTable<T>({
   filter,
   rowTarget,
   rowClass,
+  onRowMenu,
   getRowId,
   tree,
   groups,
@@ -315,14 +318,16 @@ export function DataTable<T>({
               return (
                 <tr
                   key={row.id}
-                  className={cn(target && "cursor-pointer", rowClass?.(row.original))}
+                  className={cn((target || onRowMenu) && "cursor-pointer", rowClass?.(row.original))}
                   onContextMenu={
                     target
                       ? (e) => {
                           e.preventDefault();
                           openMenu(e, target);
                         }
-                      : undefined
+                      : onRowMenu
+                        ? (e) => onRowMenu(row.original, e)
+                        : undefined
                   }
                 >
                   {cells}

@@ -9,10 +9,10 @@ import {
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
-import { ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { lookupProcess } from "@/hooks/useSnapshot";
 import { useConfirm } from "./ConfirmProvider";
+import { Item, PANEL, Separator, fitFlyout, fitMenu } from "./menuParts";
 import {
   blockProcessNet,
   blockRemoteIp,
@@ -76,52 +76,6 @@ function isRealHost(host: string): boolean {
   return host.length > 0 && host !== "*" && host !== "0.0.0.0" && host !== "::";
 }
 
-function Item({
-  onClick,
-  onMouseEnter,
-  destructive,
-  disabled,
-  active,
-  sub,
-  title,
-  children,
-}: {
-  onClick?: (e: ReactMouseEvent<HTMLDivElement>) => void;
-  onMouseEnter?: (e: ReactMouseEvent<HTMLDivElement>) => void;
-  destructive?: boolean;
-  disabled?: boolean;
-  active?: boolean; // its submenu is open
-  sub?: boolean; // opens a submenu
-  title?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative flex cursor-pointer items-center rounded-sm px-2 py-1.5 text-sm select-none",
-        !disabled && "hover:bg-accent hover:text-accent-foreground",
-        active && "bg-accent text-accent-foreground",
-        destructive && "text-destructive hover:bg-destructive/10 hover:text-destructive",
-        disabled && "cursor-default opacity-50",
-      )}
-      title={title}
-      data-sub={sub ? "" : undefined}
-      aria-haspopup={sub ? "menu" : undefined}
-      aria-expanded={sub ? !!active : undefined}
-      onClick={disabled ? undefined : onClick}
-      onMouseEnter={onMouseEnter}
-    >
-      {children}
-      {sub && <ChevronRight className="ml-auto size-4 opacity-60" aria-hidden="true" />}
-    </div>
-  );
-}
-
-const Separator = () => <div className="-mx-1 my-1 h-px bg-border" />;
-
-const PANEL =
-  "fixed z-[1000] max-h-[calc(100vh-8px)] min-w-52 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md";
-
 export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   const confirm = useConfirm();
   const { t } = useI18n();
@@ -168,10 +122,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!menu.open || !el) return;
-    setPos({
-      left: Math.max(4, Math.min(menu.x, window.innerWidth - el.offsetWidth - 4)),
-      top: Math.max(4, Math.min(menu.y, window.innerHeight - el.offsetHeight - 4)),
-    });
+    setPos(fitMenu(menu.x, menu.y, el));
   }, [menu]);
 
   // The flyout opens to the right of its item, or to the left when that would
@@ -179,13 +130,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = subRef.current;
     if (!anchor || !el) return;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    const right = anchor.right - 2;
-    setSubPos({
-      left: right + w <= window.innerWidth - 4 ? right : Math.max(4, anchor.left - w + 2),
-      top: Math.max(4, Math.min(anchor.top - 5, window.innerHeight - h - 4)),
-    });
+    setSubPos(fitFlyout(anchor, el));
   }, [anchor, prio]);
 
   // read the current class only when the flyout opens (one call, not per row)

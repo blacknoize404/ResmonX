@@ -345,12 +345,6 @@
   .hung-tag {
     font-size: 12px;
   }
-  /* New task + view toggle beside the Overview subtabs */
-  .subtabs-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   /* New task dialog: run as administrator */
   .task-admin {
     display: flex;

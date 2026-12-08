@@ -62,6 +62,7 @@ enum Req {
     OpenFiles,
     CloseFile { pid: u32, path: String },
     GetPriority(u32),
+    Service { name: String, action: String },
     SetPriority { pid: u32, class: String },
     Shutdown,
 }
@@ -272,6 +273,9 @@ impl PipeClient {
     pub fn close_file(&self, pid: u32, path: String) -> Result<Value, String> {
         self.value(Req::CloseFile { pid, path })
     }
+    pub fn service(&self, name: String, action: String) -> Result<(), String> {
+        self.action(Req::Service { name, action })
+    }
     pub fn get_priority(&self, pid: u32) -> Result<Value, String> {
         self.value(Req::GetPriority(pid))
     }
@@ -320,6 +324,7 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         Req::CloseFile { pid, path } => Resp::Value(
             crate::monitor::handles::close_file(pid, &path).map(Value::from),
         ),
+        Req::Service { name, action } => Resp::Action(state.service_control(&name, &action)),
         Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),
         Req::SetPriority { pid, class } => {
             Resp::Value(control::set_priority(pid, &class).map(Value::from))

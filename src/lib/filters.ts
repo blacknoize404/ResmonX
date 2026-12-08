@@ -10,9 +10,13 @@ export const procFilter = (
 ) =>
   nameOrPid(r, q) || r.description.toLowerCase().includes(q) || r.user.toLowerCase().includes(q);
 
-export const svcFilter = (r: { name: string; display: string; pid: number }, q: string) =>
+export const svcFilter = (
+  r: { name: string; display: string; pid: number; description: string },
+  q: string,
+) =>
   r.name.toLowerCase().includes(q) ||
   r.display.toLowerCase().includes(q) ||
+  r.description.toLowerCase().includes(q) ||
   String(r.pid) === q;
 
 export const connFilter = (

@@ -102,6 +102,9 @@ export interface ServiceSnapshot {
   display: string;
   pid: number;
   state: string;
+  start_type: string; // auto, delayed, manual, disabled, boot, system; "" until read
+  path: string;
+  description: string;
 }
 
 export interface NetProcSnapshot {
