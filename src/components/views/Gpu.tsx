@@ -140,6 +140,7 @@ export function Gpu({ snapshot: s, history }: ViewProps) {
         )}
         <h2 className="section-title first">{t("sec.gpuProcs")}</h2>
         <DataTable
+          exportName="gpu"
           data={rows}
           columns={columns}
           initialSorting={[{ id: "utilization", desc: true }]}

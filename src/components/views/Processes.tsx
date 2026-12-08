@@ -9,7 +9,7 @@ import { procFilter } from "@/lib/filters";
 import { colMax, PROC_TREE, useProcGroups } from "@/lib/procTree";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { Segmented } from "@/components/layout/Segmented";
-import type { ProcessSnapshot } from "@/lib/types";
+import { changeClass, withChanges, type TrackedProcess } from "@/lib/procChanges";
 import type { ViewProps } from "./props";
 
 // parents show these as branch totals in tree mode
@@ -33,14 +33,18 @@ function fmtStarted(unix: number): string {
 
 export function Processes({ snapshot: s }: ViewProps) {
   const { t } = useI18n();
-  const { processTree, groupApps } = useSettings();
+  const { processTree, groupApps, highlightChanges } = useSettings();
   const groups = useProcGroups();
+  const procs = useMemo<TrackedProcess[]>(
+    () => (highlightChanges ? withChanges(s.processes) : s.processes),
+    [s.processes, highlightChanges],
+  );
   // column maxima for the per-cell heatmap
-  const maxMem = colMax(s.processes, (p) => p.memory, processTree);
-  const maxRead = colMax(s.processes, (p) => p.read_bps, processTree);
-  const maxWrite = colMax(s.processes, (p) => p.write_bps, processTree);
+  const maxMem = colMax(procs, (p) => p.memory, processTree);
+  const maxRead = colMax(procs, (p) => p.read_bps, processTree);
+  const maxWrite = colMax(procs, (p) => p.write_bps, processTree);
 
-  const columns = useMemo<ColumnDef<ProcessSnapshot, any>[]>(
+  const columns = useMemo<ColumnDef<TrackedProcess, any>[]>(
     () => [
       {
         accessorKey: "name",
@@ -97,7 +101,7 @@ export function Processes({ snapshot: s }: ViewProps) {
         accessorKey: "start_time",
         header: t("col.started"),
         sortDescFirst: true,
-        meta: { num: true },
+        meta: { num: true, csv: (r) => (r.start_time ? new Date(r.start_time * 1000).toLocaleString() : "") },
         cell: ({ row }) => fmtStarted(row.original.start_time),
       },
       {
@@ -123,14 +127,17 @@ export function Processes({ snapshot: s }: ViewProps) {
         <ProcViewToggle tree={processTree} />
       </div>
       <DataTable
-        data={s.processes}
+        data={procs}
         columns={columns}
         initialSorting={[{ id: "cpu", desc: true }]}
         filter={{ placeholder: t("filter.processes"), fn: procFilter }}
-        rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined })}
-        rowClass={(r) => (r.suspended ? "row-suspended" : undefined)}
+        rowTarget={(r) =>
+          r.change === "gone" ? null : { pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined }
+        }
+        rowClass={changeClass}
         getRowId={(r) => String(r.pid)}
         columnsKey="processes"
+        exportName="processes"
         hiddenByDefault={HIDDEN_BY_DEFAULT}
         tree={processTree ? TREE : undefined}
         groups={groupApps ? groups : undefined}

@@ -17,20 +17,20 @@ import { nameOrPid } from "@/lib/filters";
 import { colMax, PROC_TREE, useProcGroups } from "@/lib/procTree";
 import { useSettings } from "@/lib/settings";
 import { ProcViewToggle } from "./Processes";
-import type { ProcessSnapshot } from "@/lib/types";
+import { changeClass, withChanges, type TrackedProcess } from "@/lib/procChanges";
 import type { ViewProps } from "./props";
 
-interface OvProc extends ProcessSnapshot {
+type OvProc = TrackedProcess & {
   io: number;
   net: number;
-}
+};
 
 // parents show these as branch totals in tree mode
 const TREE = { ...PROC_TREE, sum: ["cpu", "memory", "io", "net", "threads"] as const };
 
 export function Overview({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
-  const { processTree, groupApps } = useSettings();
+  const { processTree, groupApps, highlightChanges } = useSettings();
   const groups = useProcGroups();
 
   const netByPid = useMemo(
@@ -39,12 +39,12 @@ export function Overview({ snapshot: s, history }: ViewProps) {
   );
   const rows = useMemo<OvProc[]>(
     () =>
-      s.processes.map((p) => ({
+      (highlightChanges ? withChanges(s.processes) : s.processes).map((p) => ({
         ...p,
         io: p.read_bps + p.write_bps,
         net: netByPid.get(p.pid) ?? 0,
       })),
-    [s.processes, netByPid],
+    [s.processes, netByPid, highlightChanges],
   );
 
   const maxMem = colMax(rows, (p) => p.memory, processTree);
@@ -120,8 +120,11 @@ export function Overview({ snapshot: s, history }: ViewProps) {
           columns={procColumns}
           initialSorting={[{ id: "cpu", desc: true }]}
           filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}
-          rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined })}
-          rowClass={(r) => (r.suspended ? "row-suspended" : undefined)}
+          rowTarget={(r) =>
+            r.change === "gone" ? null : { pid: r.pid, name: r.name, exe: r.exe, windowPid: r.window_pid || undefined }
+          }
+          rowClass={changeClass}
+          exportName="overview"
           getRowId={(r) => String(r.pid)}
           tree={processTree ? TREE : undefined}
           groups={groupApps ? groups : undefined}

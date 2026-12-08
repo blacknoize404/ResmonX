@@ -170,6 +170,7 @@ export function Disk({ snapshot: s, history }: ViewProps) {
             <AdminNotice text={t("notice.etwDisk")} />
           ) : (
             <DataTable
+              exportName="disk-files"
               data={fileRows}
               columns={fileColumns}
               rowTarget={(r) => ({ pid: r.pid, name: r.name, exe: "" })}
@@ -178,6 +179,7 @@ export function Disk({ snapshot: s, history }: ViewProps) {
           ))}
         {sub === "proc" && (
           <DataTable
+            exportName="disk-processes"
             data={procRows}
             columns={procColumns}
             filter={{ placeholder: t("filter.processes"), fn: nameOrPid }}

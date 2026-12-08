@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getSnapshot } from "@/lib/tauri";
 import { useSettings } from "@/lib/settings";
 import { mainGpu } from "@/lib/gpu";
+import { trackProcesses } from "@/lib/procChanges";
 import type { History, ProcessSnapshot, Snapshot } from "@/lib/types";
 
 const HISTORY_LEN = 120;
@@ -53,6 +54,7 @@ export function useSnapshot() {
         const s = await getSnapshot();
         if (!alive) return;
         byPid = new Map(s.processes.map((p) => [p.pid, p]));
+        trackProcesses(s.processes, Math.max(4000, pollMs * 2));
         const h = historyRef.current;
         push(h.cpu, s.cpu.usage);
         s.cpu.per_core.forEach((u, i) => push((h.cores[i] ??= []), u));

@@ -13,6 +13,7 @@ export interface Settings {
   // columns missing from both follow the table's defaults
   columns: Record<string, Record<string, boolean>>;
   groupApps: boolean; // sorted by name, process tables split into apps / background
+  highlightChanges: boolean; // mark processes that just started / ended
   checkUpdates: boolean; // look for a new version at startup + show the update button
 }
 
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   processTree: false,
   heatmap: true,
   groupApps: true,
+  highlightChanges: true,
   checkUpdates: true,
   columns: {},
 };

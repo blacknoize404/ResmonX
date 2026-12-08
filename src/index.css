@@ -224,6 +224,10 @@
   .table-toolbar > :only-child:not(input) {
     margin-left: auto;
   }
+  .table-tools {
+    display: flex;
+    gap: 8px;
+  }
   .col-picker {
     display: flex;
     flex-direction: column;
@@ -340,6 +344,21 @@
   }
   .rx-table tbody tr.row-suspended td:not(:first-child) {
     opacity: 0.45;
+  }
+  /* processes that just started / ended: a tint and an edge mark for a few ticks */
+  .rx-table tbody tr.row-new td {
+    background-color: color-mix(in oklab, var(--ok) 14%, transparent);
+  }
+  .rx-table tbody tr.row-new td:first-child {
+    box-shadow: inset 3px 0 var(--ok);
+  }
+  .rx-table tbody tr.row-gone td {
+    background-color: color-mix(in oklab, var(--crit) 14%, transparent);
+    color: var(--muted-foreground);
+  }
+  .rx-table tbody tr.row-gone td:first-child {
+    box-shadow: inset 3px 0 var(--crit);
+    text-decoration: line-through;
   }
   /* "Not responding" next to a hung app's name */
   .hung-tag {

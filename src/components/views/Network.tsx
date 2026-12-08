@@ -237,6 +237,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
             <AdminNotice text={t("notice.etwNet")} />
           ) : (
             <DataTable
+              exportName="network"
               data={netData}
               columns={netColumns}
               initialSorting={[{ id: "total", desc: true }]}
@@ -251,6 +252,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
           ))}
         {sub === "conns" && (
           <DataTable
+            exportName="connections"
             data={connsData}
             columns={connColumns}
             initialSorting={[{ id: "process", desc: false }]}
@@ -266,6 +268,7 @@ export function Network({ snapshot: s, history }: ViewProps) {
         {/* listeners have no remote peer and no TCB to close: process actions only */}
         {sub === "listen" && (
           <DataTable
+            exportName="listening"
             data={listenData}
             columns={listenColumns}
             initialSorting={[{ id: "process", desc: false }]}

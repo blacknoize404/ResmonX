@@ -242,6 +242,7 @@ function Modules({ pid }: { pid: number }) {
     <>
       <Toolbar busy={busy} run={() => void run()} hint={t("detail.modulesCount", { n: data.length })} />
       <DataTable
+        exportName="modules"
         data={data}
         columns={columns}
         initialSorting={[{ id: "name", desc: false }]}

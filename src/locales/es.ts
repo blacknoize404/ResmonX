@@ -207,6 +207,8 @@ export const es = {
   "proc.background": "Procesos en segundo plano",
   "proc.appMark": "Aplicación",
   "opt.groupApps": "Separar aplicaciones y segundo plano",
+  "opt.highlight": "Resaltar procesos nuevos y terminados",
+  "opt.highlightHint": "Durante unos segundos, los procesos que acaban de arrancar se marcan en verde y los que terminan siguen en la lista, en rojo.",
   "opt.groupAppsHint": "Al ordenar por nombre, las tablas de procesos se dividen en aplicaciones (programas con ventana abierta y sus procesos auxiliares) y procesos en segundo plano.",
 
   "gpu.integrated": "Integrada",
@@ -346,6 +348,8 @@ export const es = {
   "report.generated": "Generado con ResmonX {v} · {date}",
   "table.columns": "Columnas",
   "table.columnsReset": "Restablecer columnas",
+  "table.exportCsv": "Exportar CSV",
+  "table.exported": "CSV guardado ({n} filas)",
   "col.user": "Usuario",
   "col.descr": "Descripción",
   "col.company": "Compañía",

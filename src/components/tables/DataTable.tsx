@@ -12,13 +12,17 @@ import {
   type SortingState,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
+import { ChevronDown, ChevronRight, DownloadIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useProcessMenu } from "@/components/process/ProcessMenu";
 import { openDetail } from "@/lib/detail";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { csvName, saveCsv, toCsv } from "@/lib/csv";
+import { revealItemInDir } from "@/lib/tauri";
 import { ColumnPicker } from "./ColumnPicker";
 import type { CtxTarget } from "@/lib/types";
 
@@ -29,6 +33,8 @@ declare module "@tanstack/react-table" {
     num?: boolean;
     path?: boolean;
     cellStyle?: (row: TData) => CSSProperties | undefined;
+    // CSV value when the raw accessor value isn't right (timestamps…)
+    csv?: (row: TData) => string | number | null | undefined;
   }
 }
 
@@ -56,6 +62,9 @@ interface DataTableProps<T> {
   // hiddenByDefault: column ids that start hidden.
   columnsKey?: string;
   hiddenByDefault?: string[];
+  // Adds "Export CSV": the visible columns of the filtered, sorted rows.
+  // The file is named ResmonX-<exportName>-<date>.csv.
+  exportName?: string;
 }
 
 // Splits rows into roots + a children map. A row whose parent is missing is a
@@ -149,6 +158,7 @@ export function DataTable<T>({
   groups,
   columnsKey,
   hiddenByDefault,
+  exportName,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   // everything starts expanded; collapsing a branch is remembered by row id
@@ -199,9 +209,33 @@ export function DataTable<T>({
     getRowId,
   });
 
+  const exportCsv = async () => {
+    const cols = table.getVisibleLeafColumns().filter((c) => c.accessorFn || c.columnDef.meta?.csv);
+    const head = cols.map((c) => (typeof c.columnDef.header === "string" ? c.columnDef.header : c.id));
+    // own values, not a tree parent's branch totals; every row, collapsed or not
+    const own = getRowId ? new Map(filtered.map((r, i) => [getRowId(r, i), r])) : null;
+    const rows = table.getSortedRowModel().flatRows.map((row) => {
+      const r = own?.get(row.id) ?? row.original;
+      return cols.map((c) => {
+        const v = c.columnDef.meta?.csv ? c.columnDef.meta.csv(r) : c.accessorFn!(r, row.index);
+        return typeof v === "object" && v !== null ? JSON.stringify(v) : (v as string | number);
+      });
+    });
+    try {
+      const path = await saveCsv(csvName(exportName!), toCsv(head, rows));
+      if (path) {
+        toast.success(t("table.exported", { n: rows.length }), {
+          action: { label: t("hw.showFile"), onClick: () => void revealItemInDir(path) },
+        });
+      }
+    } catch (e) {
+      toast.error(t("hw.exportFailed", { e: String(e) }));
+    }
+  };
+
   return (
     <>
-      {(filter || columnsKey) && (
+      {(filter || columnsKey || exportName) && (
         <div className="table-toolbar">
           {filter && (
             <Input
@@ -211,14 +245,24 @@ export function DataTable<T>({
               onChange={(e) => setQuery(e.target.value)}
             />
           )}
-          {columnsKey && (
-            <ColumnPicker
-              table={table}
-              onReset={() => {
-                const { [columnsKey]: _, ...rest } = savedColumns;
-                updateSettings({ columns: rest });
-              }}
-            />
+          {(columnsKey || exportName) && (
+            <div className="table-tools">
+              {exportName && (
+                <Button variant="outline" size="sm" onClick={exportCsv}>
+                  <DownloadIcon />
+                  {t("table.exportCsv")}
+                </Button>
+              )}
+              {columnsKey && (
+                <ColumnPicker
+                  table={table}
+                  onReset={() => {
+                    const { [columnsKey]: _, ...rest } = savedColumns;
+                    updateSettings({ columns: rest });
+                  }}
+                />
+              )}
+            </div>
           )}
         </div>
       )}

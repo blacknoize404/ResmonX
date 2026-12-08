@@ -78,6 +78,7 @@ export function Cpu({ snapshot: s, history }: ViewProps) {
         <CoreGrid perCore={s.cpu.per_core} history={history.cores} mode={coreView} />
         <h2 className="sr-only">{t("sub.processes")}</h2>
         <DataTable
+          exportName="cpu"
           data={s.processes}
           columns={procColumns}
           initialSorting={[{ id: "cpu", desc: true }]}

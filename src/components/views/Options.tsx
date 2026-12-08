@@ -185,6 +185,13 @@ export function Options() {
             onChange={(v) => updateSettings({ groupApps: v })}
           />
         </Setting>
+        <Setting label={t("opt.highlight")} hint={t("opt.highlightHint")}>
+          <Switch
+            label={t("opt.highlight")}
+            checked={st.highlightChanges}
+            onChange={(v) => updateSettings({ highlightChanges: v })}
+          />
+        </Setting>
         <Setting label={t("cpu.coreView")}>
           <Segmented
             label={t("cpu.coreView")}

@@ -137,6 +137,7 @@ export function OpenFiles({ s }: { s: Snapshot }) {
         <div className="notice">{t("files.loading")}</div>
       ) : (
         <DataTable
+          exportName="open-files"
           data={rows}
           columns={columns}
           initialSorting={[{ id: "path", desc: false }]}

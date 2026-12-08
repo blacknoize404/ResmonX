@@ -207,6 +207,8 @@ export const en: Record<keyof typeof es, string> = {
   "proc.background": "Background processes",
   "proc.appMark": "App",
   "opt.groupApps": "Split apps and background processes",
+  "opt.highlight": "Highlight new and ended processes",
+  "opt.highlightHint": "For a few seconds, processes that just started are marked green and those that ended stay in the list, in red.",
   "opt.groupAppsHint": "When sorted by name, process tables split into apps (programs with an open window and their helper processes) and background processes.",
 
   "gpu.integrated": "Integrated",
@@ -346,6 +348,8 @@ export const en: Record<keyof typeof es, string> = {
   "report.generated": "Generated with ResmonX {v} · {date}",
   "table.columns": "Columns",
   "table.columnsReset": "Reset columns",
+  "table.exportCsv": "Export CSV",
+  "table.exported": "CSV saved ({n} rows)",
   "col.user": "User",
   "col.descr": "Description",
   "col.company": "Company",

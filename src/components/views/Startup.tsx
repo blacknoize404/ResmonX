@@ -101,6 +101,7 @@ export function Startup() {
         accessorKey: "disabled_at",
         header: t("startup.disabledAt"),
         sortDescFirst: true,
+        meta: { csv: (r) => (r.disabled_at ? new Date(r.disabled_at * 1000).toLocaleString() : "") },
         cell: ({ row }) =>
           row.original.disabled_at ? new Date(row.original.disabled_at * 1000).toLocaleDateString() : "",
       },
@@ -183,6 +184,7 @@ export function Startup() {
           <div className="notice">{t("files.loading")}</div>
         ) : (
           <DataTable
+            exportName="startup"
             data={shown}
             columns={columns}
             initialSorting={[{ id: "name", desc: false }]}

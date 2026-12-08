@@ -113,6 +113,7 @@ export function Services({ snapshot: s }: ViewProps) {
           />
         </div>
         <DataTable
+          exportName="services"
           data={shown}
           columns={columns}
           initialSorting={[{ id: "name", desc: false }]}

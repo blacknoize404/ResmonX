@@ -85,6 +85,7 @@ export function Memory({ snapshot: s, history }: ViewProps) {
       <div className="split-main">
         <h2 className="section-title first">{t("tab.processes")}</h2>
         <DataTable
+          exportName="memory"
           data={s.processes}
           columns={columns}
           initialSorting={[{ id: "memory", desc: true }]}
