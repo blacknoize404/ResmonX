@@ -29,7 +29,7 @@ export const closeFileHandle = (pid: number, path: string) =>
   invoke<number>("close_file_handle", { pid, path });
 export const getHardwareInfo = () => invoke<HardwareInfo>("get_hardware_info");
 // tab asked for with --tab on the first launch (null once taken)
-export const takeLaunchTab = () => invoke<string | null>("take_launch_tab");
+export const takeLaunch = () => invoke<{ tab: string | null; pid: number | null }>("take_launch");
 // admin rights: status, start the elevated helper now, and whether to ask at startup
 export const getAdminStatus = () => invoke<{ elevated: boolean }>("get_admin_status");
 export const elevate = () => invoke("elevate");

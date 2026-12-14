@@ -551,4 +551,10 @@ export const en: Record<keyof typeof es, string> = {
   "stats.empty": "No data in this period yet.",
   "stats.clear": "Clear",
   "stats.confirmClear": "Clear the statistics? This deletes the saved data for the last 7 days, including the file on disk.",
+  "detail.noPid": "There's no process with PID {pid}.",
+  "startup.src.task": "Scheduled task",
+  "startup.trigger.logon": "at sign-in",
+  "startup.trigger.boot": "at startup",
+  "startup.windowsTasks": "Windows tasks",
+  "startup.confirmRemoveTask": "The scheduled task \"{name}\" will be deleted from Task Scheduler. It doesn't go to the Recycle Bin: getting it back means reinstalling the program.",
 };

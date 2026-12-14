@@ -551,4 +551,10 @@ export const es = {
   "stats.empty": "Aún no hay datos en este periodo.",
   "stats.clear": "Vaciar",
   "stats.confirmClear": "¿Vaciar las estadísticas? Se borran los datos guardados de los últimos 7 días, también los del archivo en disco.",
+  "detail.noPid": "No hay ningún proceso con PID {pid}.",
+  "startup.src.task": "Tarea programada",
+  "startup.trigger.logon": "al iniciar sesión",
+  "startup.trigger.boot": "al arrancar",
+  "startup.windowsTasks": "Tareas de Windows",
+  "startup.confirmRemoveTask": "Se eliminará la tarea programada «{name}» del Programador de tareas. No va a la Papelera: para recuperarla habría que reinstalar el programa.",
 } as const;

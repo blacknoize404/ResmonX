@@ -21,7 +21,7 @@ Fourteen sections plus Options, each backed by a single snapshot pulled from the
 - **Network** — Summary throughput and connections, per-interface RX/TX, per-process network activity (ETW, listing every process so rows don't come and go between refreshes), active TCP connections, listening ports, and the active block rules. Process rows show the app's icon.
 - **Processes** — Sortable, filterable table of every process: description, user, threads, CPU %, RAM, virtual size, disk read/write per second, plus company, start time, path and command line from the **Columns** picker (your choice is remembered). The filter also matches description and user. Right-click for actions (see below). See [Process list and tree](#process-list-and-tree).
 - **Services** — Every Windows service with its state, start type and description. Start, stop and restart a service, or change its start type (automatic, delayed, manual, disabled).
-- **Startup** — The programs that run at sign-in, from the registry Run keys and the Startup folders. Enable or disable each one the way Task Manager does (`StartupApproved`), open its location, or remove it (Startup folder shortcuts go to the Recycle Bin). Entries whose program is gone are flagged; machine-wide entries need admin mode.
+- **Startup** — The programs that run at sign-in, from the registry Run keys, the Startup folders and scheduled tasks with a sign-in or boot trigger (Windows' own `\Microsoft\` tasks behind a **Windows tasks** switch). Enable or disable each one the way Task Manager does (`StartupApproved`; tasks are switched in Task Scheduler itself), open its location, or remove it (Startup folder shortcuts go to the Recycle Bin; a removed task is deleted). Entries whose program is gone are flagged; machine-wide entries need admin mode.
 - **Drivers** — Every kernel driver with its state, start type, file, description and company, which ones are loaded in memory and which point to a missing file; start, stop or change the start type (drivers Windows needs to boot stay locked). A **Devices** view shows the hardware as a tree by class, like Device Manager, with problem devices marked.
 - **History** — A log of processes started and ended (lifetime, exit code), TCP connections and listening ports opened and closed, sustained high CPU (over 30 % of the machine for 10 s), and Windows errors and warnings from the System and Application logs. With admin mode, ETW catches even processes that live a few milliseconds; without it, processes are found by comparing refreshes. Kept on disk (`%LOCALAPPDATA%ResmonXhistory.jsonl`, capped at 10 MB), filterable by category and text, and clearable.
 - **Statistics** — Minimum, average and maximum of CPU, memory, GPU, disk read/write and network down/up over the last 10 minutes, hour, day or week, each drawn as a min–max band with the average on top; hover for any point's values. Data is kept for 7 days in `%LOCALAPPDATA%ResmonXstats.jsonl`; time ResmonX wasn't running stays blank.
@@ -75,13 +75,14 @@ ResmonX runs as a single instance: launching it again brings the open window for
 
 | Option | Effect |
 |---|---|
-| `--tab <section>` | Open on a section: `overview`, `cpu`, `memory`, `disk`, `network`, `processes`, `gpu`, `battery`, `hardware` or `options` |
+| `--tab <section>` | Open on a section: `overview`, `cpu`, `memory`, `disk`, `network`, `processes`, `services`, `startup`, `drivers`, `history`, `stats`, `gpu`, `battery`, `hardware` or `options` |
+| `--pid <n>` | Open the [detail panel](#process-details) of process `n` (a notice says so if no such process is running) |
 | `--tray` | Start in the tray without showing the window (on a later launch: leave the window as it is) |
 | `--minimized` | Show the window minimized on the taskbar |
 | `--no-elevate` | Open without the UAC prompt; admin mode can still be enabled from the app (first launch only) |
 | `--no-updates` | No update check and no update button, whatever Options says (first launch only) |
 
-For example, `resmonx.exe --tab processes` opens the process list, or switches the open window to it.
+For example, `resmonx.exe --tab processes` opens the process list, or switches the open window to it, and `resmonx.exe --pid 1234` shows the details of process 1234.
 
 ### Elevation (UAC prompt)
 
@@ -142,7 +143,8 @@ resmonx/
     │       ├── battery.rs    # battery status (IOCTLs)
     │       ├── net.rs        # TCP/UDP connections (netstat2)
     │       ├── services.rs   # Windows services (SCM)
-    │       ├── startup.rs    # sign-in programs (Run keys, Startup folders)
+    │       ├── startup.rs    # sign-in programs (Run keys, Startup folders, tasks)
+    │       ├── schedtasks.rs # sign-in / boot scheduled tasks (Task Scheduler COM)
     │       ├── drivers.rs    # kernel drivers (SCM + loaded images)
     │       ├── devices.rs    # device tree (SetupAPI)
     │       ├── modules.rs    # loaded DLLs per process

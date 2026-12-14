@@ -16,6 +16,8 @@ import type { StartupItem } from "@/lib/types";
 
 export const isMachine = (s: StartupItem) => s.source !== "run_user" && s.source !== "folder_user";
 export const itemLabel = (s: StartupItem) => s.description || s.name.replace(/\.lnk$/i, "");
+// tasks Windows ships itself (\Microsoft\…): hidden unless asked for
+export const isWindowsTask = (s: StartupItem) => s.source === "task" && s.id.startsWith("task|\\Microsoft\\");
 
 /**
  * Startup actions: enable / disable, open the file location, copy the command,
@@ -68,7 +70,14 @@ export function useStartupActions(reload: () => void) {
             return;
           case "remove": {
             const folder = item.source.startsWith("folder");
-            const msg = t(folder ? "startup.confirmRemoveFile" : "startup.confirmRemove", { name });
+            const msg = t(
+              item.source === "task"
+                ? "startup.confirmRemoveTask"
+                : folder
+                  ? "startup.confirmRemoveFile"
+                  : "startup.confirmRemove",
+              { name },
+            );
             if (!(await confirm(msg))) return;
             await removeStartupItem(item.id);
             toast.success(t("startup.removed", { name }));

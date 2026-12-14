@@ -107,7 +107,13 @@ export interface ServiceSnapshot {
   description: string;
 }
 
-export type StartupSource = "run_user" | "run_machine" | "run_machine32" | "folder_user" | "folder_machine";
+export type StartupSource =
+  | "run_user"
+  | "run_machine"
+  | "run_machine32"
+  | "folder_user"
+  | "folder_machine"
+  | "task";
 
 export interface StartupItem {
   id: string; // "<source>|<name>"
@@ -121,6 +127,7 @@ export interface StartupItem {
   description: string;
   company: string;
   exists: boolean; // false when the target is gone
+  trigger: "" | "logon" | "boot"; // tasks only: at sign-in or at startup
 }
 
 export interface NetProcSnapshot {

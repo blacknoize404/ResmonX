@@ -42,13 +42,14 @@ const TABS: [&str; 15] = [
 ];
 
 /// What the command line asks for, on a first launch or forwarded by a second one:
-/// `--tab <section>`, `--tray` (stay in the tray; `--autostart` implies it) and
-/// `--minimized`. With none of them the window is shown and focused. Only the
+/// `--tab <section>`, `--pid <n>` (open that process's detail panel), `--tray`
+/// (stay in the tray; `--autostart` implies it) and `--minimized`. With none of them the window is shown and focused. Only the
 /// first launch's `--no-elevate` (skip the UAC prompt at startup) and
 /// `--no-updates` (no update check or button) count.
 #[derive(Default)]
 struct LaunchArgs {
     tab: Option<String>,
+    pid: Option<u32>,
     tray: bool,
     minimized: bool,
     no_elevate: bool,
@@ -60,6 +61,7 @@ fn parse_launch(args: &[String]) -> LaunchArgs {
         tab: arg_value(args, "--tab")
             .map(|t| t.to_ascii_lowercase())
             .filter(|t| TABS.contains(&t.as_str())),
+        pid: arg_value(args, "--pid").and_then(|p| p.trim().parse().ok()),
         tray: args.iter().any(|a| a == "--tray" || a == "--autostart"),
         minimized: args.iter().any(|a| a == "--minimized"),
         no_elevate: args.iter().any(|a| a == "--no-elevate"),
@@ -116,23 +118,34 @@ fn updates_locked(locked: State<UpdatesLocked>) -> bool {
     locked.0
 }
 
-// Tab asked for on the first launch, parked before any window exists. The page
-// collects it once it mounts: it can mount while setup still waits on the UAC
-// prompt (the prompt pumps messages), so an event or a value set in setup
-// could arrive too late or too early.
-struct PendingTab(Mutex<Option<String>>);
+// Tab and process asked for on the first launch, parked before any window
+// exists. The page collects them once it mounts: it can mount while setup
+// still waits on the UAC prompt (the prompt pumps messages), so an event or a
+// value set in setup could arrive too late or too early.
+#[derive(Default, Clone, serde::Serialize)]
+struct LaunchTarget {
+    tab: Option<String>,
+    pid: Option<u32>,
+}
+
+struct PendingLaunch(Mutex<LaunchTarget>);
 
 #[tauri::command]
-fn take_launch_tab(pending: State<PendingTab>) -> Option<String> {
-    pending.0.lock().unwrap().take()
+fn take_launch(pending: State<PendingLaunch>) -> LaunchTarget {
+    std::mem::take(&mut *pending.0.lock().unwrap())
 }
 
 /// Show the main window the way `launch` asks; `first` is the app's own launch,
 /// otherwise a second launch forwarded by the single-instance plugin.
 fn apply_launch(app: &AppHandle, launch: &LaunchArgs, first: bool) {
-    // the first launch's tab is already parked in PendingTab
-    if let (Some(tab), false) = (&launch.tab, first) {
-        let _ = app.emit("switch-tab", tab);
+    // the first launch's tab and pid are already parked in PendingLaunch
+    if !first {
+        if let Some(tab) = &launch.tab {
+            let _ = app.emit("switch-tab", tab);
+        }
+        if let Some(pid) = launch.pid {
+            let _ = app.emit("open-pid", pid);
+        }
     }
     let Some(win) = app.get_webview_window("main") else { return };
     if launch.tray {
@@ -294,7 +307,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
-        .manage(PendingTab(Mutex::new(launch.tab.clone())))
+        .manage(PendingLaunch(Mutex::new(LaunchTarget { tab: launch.tab.clone(), pid: launch.pid })))
         .manage(UpdatesLocked(launch.no_updates))
         .on_window_event(|window, event| {
             // Closing the main window minimizes to tray instead of quitting;
@@ -391,7 +404,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             set_ui_language,
-            take_launch_tab,
+            take_launch,
             commands::get_admin_status,
             commands::elevate,
             get_elevate_on_start,

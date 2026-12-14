@@ -6,7 +6,13 @@ import { Segmented } from "@/components/layout/Segmented";
 import { DataTable } from "@/components/tables/DataTable";
 import { ProcIcon } from "@/components/tables/ProcIcon";
 import { Button } from "@/components/ui/button";
-import { isMachine, itemLabel, useStartupActions, useStartupMenu } from "@/components/startup/StartupMenu";
+import {
+  isMachine,
+  isWindowsTask,
+  itemLabel,
+  useStartupActions,
+  useStartupMenu,
+} from "@/components/startup/StartupMenu";
 import { useI18n, type MsgKey } from "@/lib/i18n";
 import { listStartup } from "@/lib/tauri";
 import { CardsSkeleton, TableSkeleton } from "@/components/ui/skeleton";
@@ -20,7 +26,14 @@ const SOURCE_KEYS: Record<StartupSource, MsgKey> = {
   run_machine32: "startup.src.runMachine32",
   folder_user: "startup.src.folderUser",
   folder_machine: "startup.src.folderMachine",
+  task: "startup.src.task",
 };
+
+// "Scheduled task (at sign-in)": tasks say which trigger starts them
+function sourceLabel(r: StartupItem, t: (k: MsgKey) => string): string {
+  if (r.source !== "task") return t(SOURCE_KEYS[r.source]);
+  return `${t("startup.src.task")} (${t(r.trigger === "boot" ? "startup.trigger.boot" : "startup.trigger.logon")})`;
+}
 
 const HIDDEN = ["command", "location", "disabled_at"];
 
@@ -38,6 +51,8 @@ export function Startup() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState<Show>("all");
+  // Windows' own sign-in tasks (\Microsoft\…) are many and rarely worth touching
+  const [windowsTasks, setWindowsTasks] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -55,7 +70,10 @@ export function Startup() {
   const run = useStartupActions(load);
   const menu = useStartupMenu(run);
 
-  const rows = items ?? [];
+  const rows = useMemo(
+    () => (items ?? []).filter((r) => windowsTasks || !isWindowsTask(r)),
+    [items, windowsTasks],
+  );
   const enabled = rows.filter((r) => r.enabled);
   // entries whose program is gone: Windows tries and fails at every sign-in
   const missing = rows.filter((r) => !r.exists);
@@ -94,9 +112,10 @@ export function Startup() {
         ),
       },
       {
-        accessorKey: "source",
+        id: "source",
         header: t("startup.source"),
-        cell: ({ row }) => t(SOURCE_KEYS[row.original.source]),
+        accessorFn: (r) => sourceLabel(r, t),
+        cell: ({ row }) => sourceLabel(row.original, t),
       },
       {
         accessorKey: "disabled_at",
@@ -178,6 +197,15 @@ export function Startup() {
               { id: "disabled", label: t("startup.show.disabled") },
             ]}
           />
+          <label className="task-admin">
+            <input
+              type="checkbox"
+              className="opt-switch"
+              checked={windowsTasks}
+              onChange={(e) => setWindowsTasks(e.target.checked)}
+            />
+            {t("startup.windowsTasks")}
+          </label>
           <Button variant="outline" size="xs" onClick={() => void load()} disabled={busy}>
             <RefreshCwIcon className={busy ? "animate-spin" : undefined} />
             {t("files.refresh")}

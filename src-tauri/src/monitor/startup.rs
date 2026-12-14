@@ -1,7 +1,8 @@
 // Startup manager: what Windows launches at sign-in from the Run registry keys
 // and the Startup folders, with the same enabled/disabled switch Task Manager
-// uses (the StartupApproved keys, so a change here shows up there too).
-// Scheduled tasks with logon triggers are not covered.
+// uses (the StartupApproved keys, so a change here shows up there too), plus
+// scheduled tasks with a sign-in or boot trigger (schedtasks.rs), switched on
+// and off in the Task Scheduler itself.
 use serde::Serialize;
 use windows::core::{Interface, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, FILETIME};
@@ -35,15 +36,18 @@ pub enum Source {
     RunMachine32,
     FolderUser,
     FolderMachine,
+    /// scheduled task; most are machine-wide, so changes go through the helper
+    Task,
 }
 
 impl Source {
-    const ALL: [Source; 5] = [
+    const ALL: [Source; 6] = [
         Source::RunUser,
         Source::RunMachine,
         Source::RunMachine32,
         Source::FolderUser,
         Source::FolderMachine,
+        Source::Task,
     ];
 
     pub fn machine(self) -> bool {
@@ -64,6 +68,8 @@ impl Source {
             Source::RunUser | Source::RunMachine => "Run",
             Source::RunMachine32 => "Run32",
             Source::FolderUser | Source::FolderMachine => "StartupFolder",
+            // tasks keep their switch in the Task Scheduler, not here
+            Source::Task => "",
         };
         format!("{APPROVED}\\{sub}")
     }
@@ -95,6 +101,8 @@ pub struct StartupItem {
     company: String,
     /// false when the target executable no longer exists (a leftover)
     exists: bool,
+    /// tasks only: "logon" (at sign-in) or "boot" (at startup); "" otherwise
+    trigger: String,
 }
 
 fn wide(s: &str) -> Vec<u16> {
@@ -146,6 +154,23 @@ fn exe_of(command: &str) -> String {
         return c[..i + 4].to_string();
     }
     c.split_whitespace().next().unwrap_or("").to_string()
+}
+
+/// A bare program name ("powershell.exe"), as tasks often give it, resolved
+/// against PATH the way Windows will; anything else is returned as is.
+fn on_path(program: String) -> String {
+    if program.is_empty() || program.contains(['\\', '/']) {
+        return program;
+    }
+    let with_ext = if std::path::Path::new(&program).extension().is_some() {
+        program.clone()
+    } else {
+        format!("{program}.exe")
+    };
+    std::env::var_os("PATH")
+        .and_then(|p| std::env::split_paths(&p).map(|d| d.join(&with_ext)).find(|f| f.is_file()))
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or(program)
 }
 
 // ---------- registry helpers ----------
@@ -300,6 +325,7 @@ pub fn list() -> Vec<StartupItem> {
             description: info.description,
             company: info.company,
             exists,
+            trigger: String::new(),
         });
     };
 
@@ -341,6 +367,36 @@ pub fn list() -> Vec<StartupItem> {
             push(source, name, command, target, dir.clone());
         }
     }
+
+    for t in super::schedtasks::list() {
+        let target = on_path(expand(&t.program));
+        // COM-handler tasks have no program to check
+        let exists = target.is_empty() || std::path::Path::new(&target).exists();
+        let info = if !target.is_empty() && exists {
+            super::procinfo::version_strings(&target)
+        } else {
+            Default::default()
+        };
+        let command = match (t.program.is_empty(), t.arguments.is_empty()) {
+            (true, _) => String::new(),
+            (false, true) => format!("\"{}\"", t.program),
+            (false, false) => format!("\"{}\" {}", t.program, t.arguments),
+        };
+        out.push(StartupItem {
+            id: format!("task|{}", t.path),
+            source: Source::Task,
+            name: t.name,
+            command,
+            target,
+            location: t.folder,
+            enabled: t.enabled,
+            disabled_at: None,
+            description: if info.description.is_empty() { t.description } else { info.description },
+            company: if info.company.is_empty() { t.author } else { info.company },
+            exists,
+            trigger: t.trigger.to_string(),
+        });
+    }
     out
 }
 
@@ -358,6 +414,9 @@ pub fn needs_admin(id: &str) -> bool {
 
 pub fn set_enabled(id: &str, enabled: bool) -> Result<(), String> {
     let (source, name) = parse_id(id)?;
+    if source == Source::Task {
+        return super::schedtasks::set_enabled(name, enabled);
+    }
     let k = open_key(source.hive(), &source.approved_key(), KEY_SET_VALUE);
     // the StartupApproved subkey may not exist yet on a fresh profile
     let k = match k {
@@ -406,6 +465,9 @@ pub fn set_enabled(id: &str, enabled: bool) -> Result<(), String> {
 /// (sent to the Recycle Bin). Its StartupApproved switch goes too.
 pub fn remove(id: &str) -> Result<(), String> {
     let (source, name) = parse_id(id)?;
+    if source == Source::Task {
+        return super::schedtasks::remove(name);
+    }
     let n = wide(name);
     match source {
         Source::RunUser | Source::RunMachine | Source::RunMachine32 => {
@@ -416,6 +478,8 @@ pub fn remove(id: &str) -> Result<(), String> {
                 return Err(format!("no se pudo eliminar la entrada ({})", r.0));
             }
         }
+        // handled at the top: tasks live in the Task Scheduler
+        Source::Task => {}
         Source::FolderUser | Source::FolderMachine => {
             let dir = folder_of(source).ok_or("no se encontró la carpeta Inicio")?;
             let full = std::path::Path::new(&dir).join(name);

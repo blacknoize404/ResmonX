@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { toast } from "sonner";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 import { ConfirmProvider } from "@/components/process/ConfirmProvider";
@@ -9,7 +10,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useSnapshot } from "@/hooks/useSnapshot";
 import { useI18n } from "@/lib/i18n";
 import { TITLES, type TabId } from "@/lib/tabs";
-import { setUiLanguage, takeLaunchTab } from "@/lib/tauri";
+import { openDetail } from "@/lib/detail";
+import { setUiLanguage, takeLaunch } from "@/lib/tauri";
 import { Overview } from "@/components/views/Overview";
 import { Cpu } from "@/components/views/Cpu";
 import { Memory } from "@/components/views/Memory";
@@ -79,6 +81,8 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(() => getSettings().startTab);
   const { snapshot, history } = useSnapshot();
   const { t, lang } = useI18n();
+  // --pid asked for a process; opened once a snapshot shows whether it exists
+  const [launchPid, setLaunchPid] = useState<number | null>(null);
 
   // Retitle the tray menu and the window on startup and language change.
   useEffect(() => {
@@ -104,10 +108,26 @@ export default function App() {
 
   // Opened with --tab: that section wins over the start tab from Options.
   useEffect(() => {
-    void takeLaunchTab().then((t) => {
-      if (t) setTab(t as TabId);
+    void takeLaunch().then((l) => {
+      if (l.tab) setTab(l.tab as TabId);
+      if (l.pid !== null) setLaunchPid(l.pid);
     });
   }, []);
+
+  // Later launches with --pid reach the running window as this event.
+  useEffect(() => {
+    const un = listen<number>("open-pid", (e) => setLaunchPid(e.payload));
+    return () => {
+      void un.then((f) => f());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (launchPid === null || !snapshot) return;
+    if (snapshot.processes.some((p) => p.pid === launchPid)) openDetail(launchPid);
+    else toast.error(t("detail.noPid", { pid: launchPid }));
+    setLaunchPid(null);
+  }, [launchPid, snapshot, t]);
 
   // The widget's row clicks (and later launches with --tab) switch tabs.
   useEffect(() => {
