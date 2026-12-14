@@ -39,6 +39,10 @@ Sorting by name splits the table into **Apps** and **Background processes**, as 
 
 **Details** in the right-click menu, or a double-click on any process row, opens a side panel for that process: live CPU, memory and disk graphs, its path, command line, parent, user and start time, and tabs for its loaded modules (DLLs), open files, network connections and child processes. The panel stays readable after the process exits.
 
+### File details and signature
+
+The process panel's **File** tab, and **File details** in the Drivers and Startup menus, show the executable's version resource (description, product, company, version, copyright, original name), architecture, size and dates, its **Authenticode signature** — signed, unsigned or invalid, with the signer and issuer, embedded or through a system catalog as most Windows files are — and its **SHA-256** on demand. **Look up on VirusTotal** opens VirusTotal's report for that hash (only the hash leaves the machine; nothing is uploaded) and **Search the web** searches the file name; both also sit in the process, driver and startup right-click menus. Revocation isn't checked online, so a check never waits on the network.
+
 ### Tables
 
 Every table sorts and filters; most add a **Columns** picker, and an **export** button that saves the visible columns of the filtered rows to a CSV file (Excel-ready, with your locale's separator). Drag a column's edge to resize it, double-click it to reset; widths are remembered. Text cut off by a narrow column scrolls into view on hover. New processes are highlighted for a few seconds and ended ones linger struck through before leaving (can be turned off in Options).
@@ -152,6 +156,7 @@ resmonx/
     │       ├── history.rs    # History log (JSONL on disk)
     │       ├── eventlog.rs   # Windows errors / warnings (Event Log)
     │       ├── stats.rs      # long-range min / avg / max (JSONL on disk)
+    │       ├── fileinfo.rs   # file version, Authenticode signature, SHA-256
     │       ├── threads.rs    # thread counts, suspended state (NtQuerySystemInformation)
     │       ├── procmem.rs    # working sets of protected processes
     │       ├── icons.rs      # exe icon extraction

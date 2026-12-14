@@ -106,15 +106,24 @@ impl Cache {
 }
 
 pub(crate) fn version_strings(path: &str) -> ExeInfo {
+    let v = version_fields(path, &["FileDescription", "CompanyName"]);
+    let mut it = v.into_iter();
+    ExeInfo { description: it.next().unwrap_or_default(), company: it.next().unwrap_or_default() }
+}
+
+/// String fields of an executable's version resource (one per name asked for,
+/// "" when missing), in the language of its first translation.
+pub(crate) fn version_fields(path: &str, fields: &[&str]) -> Vec<String> {
+    let empty = || vec![String::new(); fields.len()];
     let p = wide(path);
     unsafe {
         let size = GetFileVersionInfoSizeW(PCWSTR(p.as_ptr()), None);
         if size == 0 {
-            return ExeInfo::default();
+            return empty();
         }
         let mut data = vec![0u8; size as usize];
         if GetFileVersionInfoW(PCWSTR(p.as_ptr()), None, size, data.as_mut_ptr() as *mut _).is_err() {
-            return ExeInfo::default();
+            return empty();
         }
         let query = |sub: &str| -> Option<(*const u8, u32)> {
             let q = wide(sub);
@@ -132,16 +141,18 @@ pub(crate) fn version_strings(path: &str) -> ExeInfo {
                 format!("{:04x}{:04x}", w[0], w[1])
             })
             .unwrap_or_else(|| "040904b0".into());
-        let text = |field: &str| -> String {
-            query(&format!("\\StringFileInfo\\{lang}\\{field}"))
-                .filter(|(_, len)| *len > 0)
-                .map(|(ptr, len)| {
-                    let s = std::slice::from_raw_parts(ptr as *const u16, len as usize);
-                    String::from_utf16_lossy(s).trim_end_matches('\0').trim().to_string()
-                })
-                .unwrap_or_default()
-        };
-        ExeInfo { description: text("FileDescription"), company: text("CompanyName") }
+        fields
+            .iter()
+            .map(|field| {
+                query(&format!("\\StringFileInfo\\{lang}\\{field}"))
+                    .filter(|(_, len)| *len > 0)
+                    .map(|(ptr, len)| {
+                        let s = std::slice::from_raw_parts(ptr as *const u16, len as usize);
+                        String::from_utf16_lossy(s).trim_end_matches('\0').trim().to_string()
+                    })
+                    .unwrap_or_default()
+            })
+            .collect()
     }
 }
 

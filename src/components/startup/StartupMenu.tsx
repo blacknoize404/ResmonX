@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/process/ConfirmProvider";
 import { Item, PANEL, Separator, fitMenu } from "@/components/process/menuParts";
 import { requestAdmin, useAdmin } from "@/lib/admin";
+import { lookup } from "@/components/process/FileInfo";
+import { openFileDetail } from "@/lib/detail";
 import { useI18n } from "@/lib/i18n";
 import { removeStartupItem, revealItemInDir, setStartupEnabled, writeText } from "@/lib/tauri";
 import type { StartupItem } from "@/lib/types";
@@ -52,7 +54,7 @@ export function useStartupActions(reload: () => void) {
   );
 
   return useCallback(
-    async (item: StartupItem, action: "enable" | "disable" | "reveal" | "copy" | "remove") => {
+    async (item: StartupItem, action: "enable" | "disable" | "reveal" | "copy" | "remove" | "details" | "vt" | "web") => {
       const name = itemLabel(item);
       try {
         switch (action) {
@@ -63,6 +65,13 @@ export function useStartupActions(reload: () => void) {
             break;
           case "reveal":
             await revealItemInDir(item.target);
+            return;
+          case "details":
+            openFileDetail(item.target);
+            return;
+          case "vt":
+          case "web":
+            await lookup(action, item.target, item.company, t);
             return;
           case "copy":
             await writeText(item.command);
@@ -145,8 +154,17 @@ export function useStartupMenu(run: ReturnType<typeof useStartupActions>) {
         <Item onClick={() => act("enable")}>{t("startup.enable")}</Item>
       )}
       <Separator />
+      <Item disabled={!item.exists || !item.target} onClick={() => act("details")}>
+        {t("file.details")}
+      </Item>
       <Item disabled={!item.exists} onClick={() => act("reveal")}>
         {t("startup.reveal")}
+      </Item>
+      <Item disabled={!item.exists || !item.target} onClick={() => act("vt")}>
+        {t("file.virusTotal")}
+      </Item>
+      <Item disabled={!item.exists || !item.target} onClick={() => act("web")}>
+        {t("file.searchWeb")}
       </Item>
       <Item onClick={() => act("copy")}>{t("startup.copyCommand")}</Item>
       <Separator />

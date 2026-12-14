@@ -5,6 +5,7 @@ mod cpufreq;
 pub mod devices;
 pub mod drivers;
 pub mod eject;
+pub mod fileinfo;
 mod etw;
 mod eventlog;
 pub mod history;

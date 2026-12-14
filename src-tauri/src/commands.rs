@@ -355,6 +355,22 @@ pub async fn list_devices() -> Result<Vec<crate::monitor::devices::DeviceInfo>, 
 // Startup entries. Reading needs no elevation, so it runs here; changing a
 // machine-wide entry (HKLM, the common Startup folder) goes through the helper
 // when there is one, and the user-scope ones always run here.
+// File details (version, dates, signature) and SHA-256 for the detail panel and
+// the File details dialogs; reading files needs no elevation, so they run here.
+#[tauri::command]
+pub async fn file_info(path: String) -> Result<crate::monitor::fileinfo::FileInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::monitor::fileinfo::info(&path))
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn file_sha256(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::monitor::fileinfo::sha256(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 pub async fn list_startup() -> Result<Vec<crate::monitor::startup::StartupItem>, String> {
     tauri::async_runtime::spawn_blocking(crate::monitor::startup::list)

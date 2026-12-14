@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { lookupProcess } from "@/hooks/useSnapshot";
 import { openDetail } from "@/lib/detail";
 import { useConfirm } from "./ConfirmProvider";
+import { lookup } from "./FileInfo";
 import { Item, PANEL, Separator, fitFlyout, fitMenu } from "./menuParts";
 import {
   blockProcessNet,
@@ -187,6 +188,8 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
         const label = (id: Priority) => t(PRIORITIES.find((x) => x.id === id)!.key);
         if (applied === cls) toast.success(t("toast.priority", { name: p.name, prio: label(cls) }));
         else toast.warning(t("toast.priorityFallback", { name: p.name, prio: label(applied) }));
+      } else if (action === "vt" || action === "web") {
+        await lookup(action, p.exe, lookupProcess(p.pid)?.company ?? "", t);
       } else if (action === "copy") {
         await writeText(`${p.name} (PID ${p.pid})`);
         toast.success(t("toast.copied"));
@@ -284,6 +287,12 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           <Separator />
           <Item disabled={tgt.exe.length === 0} onClick={() => act("reveal")}>
             {t("menu.reveal")}
+          </Item>
+          <Item disabled={tgt.exe.length === 0} onClick={() => act("vt")}>
+            {t("file.virusTotal")}
+          </Item>
+          <Item disabled={tgt.exe.length === 0} onClick={() => act("web")}>
+            {t("file.searchWeb")}
           </Item>
           <Item onClick={() => act("copy")}>{t("menu.copy")}</Item>
         </div>

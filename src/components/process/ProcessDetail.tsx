@@ -14,9 +14,10 @@ import { useI18n, type TFn } from "@/lib/i18n";
 import { listModules, listOpenFiles, revealItemInDir, writeText } from "@/lib/tauri";
 import type { Connection, ModuleInfo, ProcessSnapshot, Snapshot } from "@/lib/types";
 import { TableSkeleton } from "@/components/ui/skeleton";
+import { FileInfoView } from "./FileInfo";
 import { HISTORY_LEN } from "@/hooks/useSnapshot";
 
-type Tab = "modules" | "files" | "conns" | "children";
+type Tab = "file" | "modules" | "files" | "conns" | "children";
 
 // Side panel with everything about one process: who it is, live graphs (from
 // when the panel opened), and its modules, open files, connections and children.
@@ -38,7 +39,7 @@ function fmtAge(secs: number, t: TFn) {
 
 function Panel({ pid, s }: { pid: number; s: Snapshot }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>("modules");
+  const [tab, setTab] = useState<Tab>("file");
 
   // keep the last known data so a process that exits stays readable
   const last = useRef<ProcessSnapshot | null>(null);
@@ -171,6 +172,7 @@ function Panel({ pid, s }: { pid: number; s: Snapshot }) {
             value={tab}
             onChange={setTab}
             options={[
+              { id: "file", label: t("detail.tab.file") },
               { id: "modules", label: t("detail.tab.modules") },
               { id: "files", label: t("detail.tab.files") },
               { id: "conns", label: `${t("detail.tab.conns")} (${conns.length})` },
@@ -178,6 +180,7 @@ function Panel({ pid, s }: { pid: number; s: Snapshot }) {
             ]}
           />
           <div className="pd-tab">
+            {tab === "file" && <FileInfoView path={p.exe} />}
             {tab === "modules" && <Modules pid={pid} />}
             {tab === "files" && <Files pid={pid} />}
             {tab === "conns" && <Conns rows={conns} exe={p.exe} />}

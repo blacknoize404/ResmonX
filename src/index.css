@@ -1525,6 +1525,26 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+.file-sig {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.file-sig-error {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.file-dim {
+  color: var(--muted-foreground);
+}
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
 .pd-tab {
   display: flex;
   flex-direction: column;

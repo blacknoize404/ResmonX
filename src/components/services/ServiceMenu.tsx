@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { useConfirm } from "@/components/process/ConfirmProvider";
 import { Item, PANEL, Separator, fitFlyout, fitMenu } from "@/components/process/menuParts";
 import { requestAdmin, useAdmin } from "@/lib/admin";
+import { lookup } from "@/components/process/FileInfo";
+import { openFileDetail } from "@/lib/detail";
 import { useI18n, type MsgKey } from "@/lib/i18n";
 import { revealItemInDir, serviceControl, writeText } from "@/lib/tauri";
 import type { ServiceSnapshot } from "@/lib/types";
@@ -84,6 +86,14 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
     }
     if (action === "reveal") {
       await revealItemInDir(svc.path).catch((e) => toast.error(String(e)));
+      return;
+    }
+    if (action === "details") {
+      openFileDetail(svc.path);
+      return;
+    }
+    if (action === "vt" || action === "web") {
+      await lookup(action, svc.path, "", t);
       return;
     }
     if (driver && action === "stop" && !(await confirm(t("drv.confirmStop", { name })))) return;
@@ -170,7 +180,14 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
           {t("svc.startType")}
         </Item>
         <Separator />
-        {driver && svc.path && <Item onClick={() => act("reveal")}>{t("drv.reveal")}</Item>}
+        {driver && svc.path && (
+          <>
+            <Item onClick={() => act("details")}>{t("file.details")}</Item>
+            <Item onClick={() => act("reveal")}>{t("drv.reveal")}</Item>
+            <Item onClick={() => act("vt")}>{t("file.virusTotal")}</Item>
+            <Item onClick={() => act("web")}>{t("file.searchWeb")}</Item>
+          </>
+        )}
         <Item onClick={() => act("copy")}>{t("svc.copyName")}</Item>
       </div>
       {anchor && !locked && (

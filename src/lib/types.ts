@@ -214,6 +214,30 @@ export interface DriverInfo {
 // sys: name = provider, detail = message, extra = log, num = event id, level
 /** One point of a statistics series (or the whole range); arrays follow
  * cpu %, memory %, gpu %, disk read, disk write, net down, net up (B/s). */
+/** File details from file_info (monitor/fileinfo.rs). */
+export interface FileInfo {
+  path: string;
+  exists: boolean;
+  size: number;
+  created: number; // unix seconds, 0 unknown
+  modified: number;
+  file_version: string;
+  product_version: string;
+  product: string;
+  description: string;
+  company: string;
+  copyright: string;
+  original_name: string;
+  arch: string; // "x64", "x86", "ARM64"… or "" if not an executable
+  signature: {
+    status: "signed" | "unsigned" | "invalid";
+    signer: string;
+    issuer: string;
+    catalog: boolean; // signed through a system catalog
+    error: string; // why an invalid signature failed
+  };
+}
+
 export interface StatsAgg {
   t: number;
   n: number;

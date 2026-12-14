@@ -25,6 +25,7 @@ import { HistoryView } from "@/components/views/HistoryView";
 import { Stats } from "@/components/views/Stats";
 import { SectionSkeleton } from "@/components/ui/skeleton";
 import { ProcessDetail } from "@/components/process/ProcessDetail";
+import { FileDetail } from "@/components/process/FileInfo";
 import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
 import { Hardware } from "@/components/views/Hardware";
@@ -151,6 +152,7 @@ export default function App() {
             </div>
           </div>
           {snapshot && <ProcessDetail snapshot={snapshot} />}
+          <FileDetail />
         </TooltipProvider>
       </ProcessMenuProvider>
       <Toaster position="bottom-right" />

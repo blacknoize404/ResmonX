@@ -418,6 +418,8 @@ pub fn run() {
             commands::get_stats,
             commands::clear_stats,
             commands::list_startup,
+            commands::file_info,
+            commands::file_sha256,
             commands::set_startup_enabled,
             commands::remove_startup_item,
             commands::get_priority,
