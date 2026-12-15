@@ -12,6 +12,8 @@ import {
 } from "@/lib/settings";
 import { TITLES, type TabId } from "@/lib/tabs";
 import {
+  debugLogPath,
+  revealItemInDir,
   getAutostart,
   getElevateOnStart,
   getPortable,
@@ -187,6 +189,15 @@ export function Options() {
       </section>
 
       <section>
+        <h2 className="opt-group">{t("opt.support")}</h2>
+        <Setting label={t("opt.log")} hint={t("opt.logHint")}>
+          <Button variant="outline" size="sm" onClick={() => void debugLogPath().then(revealItemInDir)}>
+            {t("opt.logOpen")}
+          </Button>
+        </Setting>
+      </section>
+
+      <section>
         <h2 className="opt-group">{t("opt.monitoring")}</h2>
         <Setting label={t("opt.poll")} hint={t("opt.pollHint")}>
           <select
@@ -218,6 +229,13 @@ export function Options() {
             label={t("opt.groupApps")}
             checked={st.groupApps}
             onChange={(v) => updateSettings({ groupApps: v })}
+          />
+        </Setting>
+        <Setting label={t("opt.statusBar")} hint={t("opt.statusBarHint")}>
+          <Switch
+            label={t("opt.statusBar")}
+            checked={st.statusBar}
+            onChange={(v) => updateSettings({ statusBar: v })}
           />
         </Setting>
         <Setting label={t("opt.highlight")} hint={t("opt.highlightHint")}>

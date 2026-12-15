@@ -10,7 +10,9 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { lookupProcess } from "@/hooks/useSnapshot";
+import { lookupProcess, lookupServices } from "@/hooks/useSnapshot";
+import { emit } from "@tauri-apps/api/event";
+import { setFilterIntent } from "@/lib/launchIntent";
 import { openDetail } from "@/lib/detail";
 import { useConfirm } from "./ConfirmProvider";
 import { lookup } from "./FileInfo";
@@ -179,6 +181,10 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           await blockRemoteIp(host);
           toast.success(t("toast.ipBlocked", { ip: host }));
         }
+      } else if (action === "services") {
+        // Services filtered by this PID: every service the process hosts
+        setFilterIntent("services", String(p.pid));
+        await emit("switch-tab", "services");
       } else if (action === "switch" && p.windowPid) {
         await switchToWindow(p.windowPid);
       } else if (action.startsWith("prio:")) {
@@ -242,6 +248,14 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           {tgt.windowPid !== undefined && (
             <>
               <Item onClick={() => act("switch")}>{t("menu.switchTo")}</Item>
+              <Separator />
+            </>
+          )}
+          {lookupServices(tgt.pid).length > 0 && (
+            <>
+              <Item onClick={() => act("services")}>
+                {t("menu.goToService", { n: lookupServices(tgt.pid).length })}
+              </Item>
               <Separator />
             </>
           )}

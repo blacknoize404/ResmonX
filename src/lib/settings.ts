@@ -16,6 +16,7 @@ export interface Settings {
   colWidths: Record<string, Record<string, number>>;
   groupApps: boolean; // sorted by name, process tables split into apps / background
   highlightChanges: boolean; // mark processes that just started / ended
+  statusBar: boolean; // bottom line with system totals
   checkUpdates: boolean; // look for a new version at startup + show the update button
 }
 
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   heatmap: true,
   groupApps: true,
   highlightChanges: true,
+  statusBar: true,
   checkUpdates: true,
   columns: {},
   colWidths: {},

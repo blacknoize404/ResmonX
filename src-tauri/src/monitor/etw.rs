@@ -278,6 +278,12 @@ impl EtwMonitor {
             .enable(file_provider)
             .enable(proc_provider)
             .start_and_process()
+            .map_err(|e| {
+                // without elevation this is expected; with it, worth a line
+                if crate::ipc::is_elevated() {
+                    crate::debuglog::line(format!("ETW session didn't start: {e:?}"));
+                }
+            })
             .ok();
 
         Self {

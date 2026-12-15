@@ -82,6 +82,8 @@ export const listPrograms = () => invoke<Program[]>("list_programs");
 export const runUninstaller = (id: string, modify: boolean) => invoke("run_uninstaller", { id, modify });
 // Regedit at a key ("HKEY_LOCAL_MACHINE\…" or HKLM / HKCU short forms)
 export const openRegistry = (key: string) => invoke("open_registry", { key });
+// debug log (resmonx.log in the data folder)
+export const debugLogPath = () => invoke<string>("debug_log_path");
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });

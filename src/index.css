@@ -906,6 +906,26 @@
     overflow-wrap: anywhere;
   }
 
+  /* bottom status bar: system totals */
+  .statusbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    padding: 5px 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+  }
+  .statusbar-item {
+    display: inline-flex;
+    gap: 6px;
+  }
+  .statusbar-item .mono {
+    color: var(--foreground);
+  }
+  .statusbar-mode {
+    margin-left: auto;
+  }
   /* Options: global hotkey */
   .hotkey-field {
     display: inline-flex;

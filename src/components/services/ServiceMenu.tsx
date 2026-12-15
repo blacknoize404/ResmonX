@@ -11,7 +11,7 @@ import { useConfirm } from "@/components/process/ConfirmProvider";
 import { Item, PANEL, Separator, fitFlyout, fitMenu } from "@/components/process/menuParts";
 import { requestAdmin, useAdmin } from "@/lib/admin";
 import { lookup } from "@/components/process/FileInfo";
-import { openFileDetail } from "@/lib/detail";
+import { openDetail, openFileDetail } from "@/lib/detail";
 import { useI18n, type MsgKey } from "@/lib/i18n";
 import { revealItemInDir, serviceControl, writeText, openRegistry } from "@/lib/tauri";
 import type { ServiceSnapshot } from "@/lib/types";
@@ -25,7 +25,10 @@ export const START_TYPES: { id: string; key: MsgKey }[] = [
 ];
 
 // what the menu needs from a row: services and driver services alike
-export type MenuService = Pick<ServiceSnapshot, "name" | "display" | "state" | "start_type" | "path">;
+// pid: the process hosting a service (drivers have none)
+export type MenuService = Pick<ServiceSnapshot, "name" | "display" | "state" | "start_type" | "path"> & {
+  pid?: number;
+};
 
 /**
  * Right-click menu for service rows: start / stop / restart by state, the
@@ -90,6 +93,10 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
     }
     if (action === "details") {
       openFileDetail(svc.path);
+      return;
+    }
+    if (action === "process" && svc.pid) {
+      openDetail(svc.pid);
       return;
     }
     if (action === "registry") {
@@ -196,6 +203,7 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
           </>
         )}
         <Item onClick={() => act("registry")}>{t("reg.open")}</Item>
+        {!!svc.pid && <Item onClick={() => act("process")}>{t("svc.goToProcess")}</Item>}
         <Item onClick={() => act("copy")}>{t("svc.copyName")}</Item>
       </div>
       {anchor && !locked && (

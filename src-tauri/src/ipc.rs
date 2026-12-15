@@ -487,6 +487,7 @@ pub fn run_server(pipe: &str, parent_pid: u32) {
     loop {
         // If create fails (e.g. name already taken), don't serve: exit.
         let Some(handle) = create_pipe(pipe) else {
+            crate::debuglog::line(format!("could not create pipe {pipe}; helper exits"));
             return;
         };
         unsafe {
@@ -503,9 +504,11 @@ pub fn run_server(pipe: &str, parent_pid: u32) {
             if client_trusted(handle, parent_pid) {
                 let file = File::from_raw_handle(handle.0 as *mut c_void);
                 serve(file, &state); // until the client closes
+                crate::debuglog::line("window disconnected; helper exits");
                 return; // UI closed -> exit
             }
             // untrusted client: discard and wait for the real one
+            crate::debuglog::line("rejected a pipe client that isn't this exe");
             let _ = DisconnectNamedPipe(handle);
             let _ = CloseHandle(handle);
         }

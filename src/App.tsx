@@ -32,8 +32,9 @@ import { Gpu } from "@/components/views/Gpu";
 import { Battery } from "@/components/views/Battery";
 import { Hardware } from "@/components/views/Hardware";
 import { Options } from "@/components/views/Options";
-import { getSettings } from "@/lib/settings";
+import { getSettings, useSettings } from "@/lib/settings";
 import type { History, Snapshot } from "@/lib/types";
+import { StatusBar } from "@/components/layout/StatusBar";
 
 // table a --filter goes to, per section (DataTable columnsKey / filterKey)
 const FILTER_KEYS: Partial<Record<TabId, string>> = {
@@ -97,6 +98,7 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(() => getSettings().startTab);
   const { snapshot, history } = useSnapshot();
   const { t, lang } = useI18n();
+  const { statusBar } = useSettings();
   // --pid asked for a process; opened once a snapshot shows whether it exists
   const [launchPid, setLaunchPid] = useState<number | null>(null);
   // --name waits for a snapshot too: one match opens it, several filter Processes
@@ -183,6 +185,7 @@ export default function App() {
               <main className="content">
                 {snapshot ? <ViewSwitch tab={tab} snapshot={snapshot} history={history} /> : <SectionSkeleton />}
               </main>
+              {snapshot && statusBar && <StatusBar snapshot={snapshot} />}
             </div>
           </div>
           {snapshot && <ProcessDetail snapshot={snapshot} />}

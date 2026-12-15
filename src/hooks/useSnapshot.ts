@@ -11,6 +11,9 @@ const HISTORY_LEN = 120;
 // right-click menu, opened from any table or the widget).
 let byPid = new Map<number, ProcessSnapshot>();
 export const lookupProcess = (pid: number) => byPid.get(pid);
+// services hosted by each process (Go to service)
+let svcByPid = new Map<number, string[]>();
+export const lookupServices = (pid: number) => svcByPid.get(pid) ?? [];
 
 function push(arr: number[], v: number) {
   // first sample: fill the history so the sparkline is complete
@@ -37,6 +40,7 @@ function emptyHistory(): History {
     diskIo: {},
     batt: [],
     battMw: [],
+    nonpaged: [],
   };
 }
 
@@ -58,6 +62,8 @@ export function useSnapshot() {
         const s = await getSnapshot();
         if (!alive) return;
         byPid = new Map(s.processes.map((p) => [p.pid, p]));
+        svcByPid = new Map();
+        for (const v of s.services) if (v.pid) svcByPid.set(v.pid, [...(svcByPid.get(v.pid) ?? []), v.name]);
         trackProcesses(s.processes, Math.max(4000, pollMs * 2));
         const h = historyRef.current;
         push(h.cpu, s.cpu.usage);
@@ -75,6 +81,7 @@ export function useSnapshot() {
         }
         push(h.batt, s.battery?.percent ?? 0);
         push(h.battMw, Math.abs(s.battery?.rate_mw ?? 0));
+        push(h.nonpaged, s.kernel.nonpaged_pool);
         setSnapshot(s);
       } catch (e) {
         console.error("snapshot error", e);

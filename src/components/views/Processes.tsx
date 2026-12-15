@@ -19,7 +19,8 @@ const TREE = {
 };
 
 // columns the "Columns" picker offers but the table starts without
-const HIDDEN_BY_DEFAULT = ["company", "start_time", "exe", "cmdline"];
+const HIDDEN_BY_DEFAULT = [
+  "services","company", "start_time", "exe", "cmdline"];
 
 // start time: just the time today, the date too before that
 function fmtStarted(unix: number): string {
@@ -43,6 +44,13 @@ export function Processes({ snapshot: s }: ViewProps) {
   const maxMem = colMax(procs, (p) => p.memory, processTree);
   const maxRead = colMax(procs, (p) => p.read_bps, processTree);
   const maxWrite = colMax(procs, (p) => p.write_bps, processTree);
+
+  // services each process hosts (svchost and friends)
+  const svcByPid = useMemo(() => {
+    const m = new Map<number, string[]>();
+    for (const v of s.services) if (v.pid) m.set(v.pid, [...(m.get(v.pid) ?? []), v.name]);
+    return m;
+  }, [s.services]);
 
   const columns = useMemo<ColumnDef<TrackedProcess, any>[]>(
     () => [
@@ -109,6 +117,16 @@ export function Processes({ snapshot: s }: ViewProps) {
         header: t("col.path"),
         meta: { path: true },
         cell: ({ row }) => <span title={row.original.exe}>{row.original.exe}</span>,
+      },
+      {
+        id: "services",
+        header: t("col.services"),
+        accessorFn: (r) => svcByPid.get(r.pid)?.join(", ") ?? "",
+        meta: { path: true },
+        cell: ({ row }) => {
+          const v = svcByPid.get(row.original.pid)?.join(", ") ?? "";
+          return <span title={v}>{v}</span>;
+        },
       },
       {
         accessorKey: "cmdline",

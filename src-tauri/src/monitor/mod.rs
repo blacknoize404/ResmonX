@@ -56,6 +56,42 @@ pub struct MemorySnapshot {
     hard_faults_ps: f64,
 }
 
+/// System-wide counters from GetPerformanceInfo: kernel memory (a non-paged
+/// pool that keeps growing points at a driver leak) and object totals.
+#[derive(Serialize, Default)]
+pub struct KernelSnapshot {
+    paged_pool: u64,
+    nonpaged_pool: u64,
+    system_cache: u64,
+    commit_peak: u64,
+    handles: u32,
+    threads: u32,
+    processes: u32,
+    uptime_s: u64,
+}
+
+fn kernel() -> KernelSnapshot {
+    use windows::Win32::System::ProcessStatus::{GetPerformanceInfo, PERFORMANCE_INFORMATION};
+    let mut pi = PERFORMANCE_INFORMATION {
+        cb: std::mem::size_of::<PERFORMANCE_INFORMATION>() as u32,
+        ..Default::default()
+    };
+    if unsafe { GetPerformanceInfo(&mut pi, pi.cb) }.is_err() {
+        return KernelSnapshot::default();
+    }
+    let page = pi.PageSize as u64;
+    KernelSnapshot {
+        paged_pool: pi.KernelPaged as u64 * page,
+        nonpaged_pool: pi.KernelNonpaged as u64 * page,
+        system_cache: pi.SystemCache as u64 * page,
+        commit_peak: pi.CommitPeak as u64 * page,
+        handles: pi.HandleCount,
+        threads: pi.ThreadCount,
+        processes: pi.ProcessCount,
+        uptime_s: System::uptime(),
+    }
+}
+
 #[derive(Serialize)]
 pub struct ProcessSnapshot {
     pid: u32,
@@ -193,6 +229,7 @@ pub struct NicSnapshot {
 pub struct Snapshot {
     cpu: CpuSnapshot,
     memory: MemorySnapshot,
+    kernel: KernelSnapshot,
     processes: Vec<ProcessSnapshot>,
     nics: Vec<NicSnapshot>,
     connections: Vec<net::Connection>,
@@ -588,6 +625,7 @@ impl MonitorState {
     Snapshot {
         cpu,
         memory,
+        kernel: kernel(),
         processes,
         nics,
         connections,

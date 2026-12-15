@@ -1,4 +1,5 @@
 mod commands;
+mod debuglog;
 mod export;
 mod hotkey;
 mod ipc;
@@ -255,10 +256,26 @@ fn start_backend(elevate: bool) -> Backend {
     match ipc::spawn_helper_elevated(&pipe, std::process::id()) {
         Ok(helper_pid) => match ipc::PipeClient::connect(&pipe, helper_pid) {
             Some(c) => Backend::Remote(c),
-            None => Backend::Local(MonitorState::new()),
+            None => {
+                debuglog::line(format!("helper {helper_pid} started but the pipe didn't connect; running unelevated"));
+                Backend::Local(MonitorState::new())
+            }
         },
-        Err(_) => Backend::Local(MonitorState::new()),
+        Err(ipc::SpawnErr::Cancelled) => {
+            debuglog::line("UAC prompt declined; running unelevated");
+            Backend::Local(MonitorState::new())
+        }
+        Err(ipc::SpawnErr::Other) => {
+            debuglog::line("could not start the helper; running unelevated");
+            Backend::Local(MonitorState::new())
+        }
     }
+}
+
+/// Path of the debug log, for Options' "Open log folder".
+#[tauri::command]
+fn debug_log_path() -> String {
+    debuglog::path().to_string_lossy().into_owned()
 }
 
 // Floating widget window, logical size (compact metrics + process list).
@@ -355,9 +372,11 @@ fn open_main_tab(app: tauri::AppHandle, tab: String) {
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     paths::init(&args);
+    let helper = args.iter().any(|a| a == "--helper");
+    debuglog::init(if helper { "helper" } else { "ui" });
 
     // Helper mode (elevated, no window): serves the monitoring over the pipe.
-    if args.iter().any(|a| a == "--helper") {
+    if helper {
         if let (Some(pipe), Some(parent)) = (
             arg_value(&args, "--pipe"),
             arg_value(&args, "--parent").and_then(|p| p.parse::<u32>().ok()),
@@ -513,6 +532,7 @@ pub fn run() {
             get_hotkey,
             set_hotkey,
             get_portable,
+            debug_log_path,
             commands::list_programs,
             commands::run_uninstaller,
             commands::open_registry,

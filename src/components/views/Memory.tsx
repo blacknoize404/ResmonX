@@ -10,6 +10,7 @@ import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
 import type { ProcessSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
+import { Sparkline } from "@/components/cards/Sparkline";
 
 export function Memory({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
@@ -69,6 +70,13 @@ export function Memory({ snapshot: s, history }: ViewProps) {
         <h2 className="sr-only">{t("sec.summary")}</h2>
         <div className="cards stacked">
           <MemCard s={s} history={history} />
+          <MetricCard
+            title={t("card.kernel.title")}
+            value={fmtBytes(s.kernel.nonpaged_pool)}
+            detail={t("card.kernel.detail", { paged: fmtBytes(s.kernel.paged_pool), handles: s.kernel.handles.toLocaleString() })}
+          >
+            <Sparkline values={history.nonpaged} max={Math.max(...history.nonpaged, 1)} />
+          </MetricCard>
           <MetricCard
             title={t("card.standby.title")}
             value={fmtBytes(standby)}

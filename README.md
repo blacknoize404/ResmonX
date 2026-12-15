@@ -12,7 +12,7 @@ Fourteen sections plus Options, each backed by a single snapshot pulled from the
 
 - **Overview** — Summary cards for every resource plus a Task Manager–style process list (CPU, RAM, disk, network, threads) and a service list.
 - **CPU** — Global usage and *effective* frequency (measured via PDH, not just the base clock), the logical cores as load-colored bars or as mini history graphs, top processes by CPU, and the Windows service list with state badges.
-- **Memory** — Physical composition bar (in use / modified / standby / free), committed charge vs. limit, cache, hard faults/sec, and processes by working set / virtual size.
+- **Memory** — Physical composition bar (in use / modified / standby / free), committed charge vs. limit, cache, hard faults/sec, and processes by working set / virtual size, plus a **Kernel memory** card (non-paged pool with its graph — one that keeps growing points at a driver leak — paged pool and total handles).
 - **Disk** — Aggregate read/write throughput and four subtabs:
   - **Storage** — one block per physical disk with its model, type (NVMe SSD / SSD / HDD), bus and size; activity and transfer graphs; and the partitions that belong to it (EFI, Microsoft reserved, recovery, data), drawn as a proportional strip and listed with drive letter, file system, size and free space. USB drives and SD cards get an **Eject** button (safe removal, like the Windows tray icon).
   - **In use** — every open file and the app holding it. **Release file** closes just that handle inside the app; **Close app** ends it. Use it when Windows refuses to delete or move a file.
@@ -71,6 +71,9 @@ Bandwidth limiting is out of scope — throttling packets requires a kernel-mode
 - **Performance alerts** — a native Windows notification fires when CPU, RAM or disk stays above its threshold for ~15 s, naming the top consuming process. Thresholds are configurable per metric and alerts also work from the tray.
 - **In-app updater** — checks for new releases and installs signed updates in place, preserving pins and settings.
 - **Start with Windows** — optional autostart; when launched at sign-in, ResmonX starts minimized in the tray.
+- **Status bar** — a line at the bottom with processes, threads, handles, committed memory, uptime and whether monitoring runs with admin rights (it can be turned off in Options).
+- **Tables** — besides the CSV export, **Copy** puts the visible columns of the filtered rows on the clipboard as tab-separated text, which pastes as a table into Excel or a message. In Processes, an optional **Services** column lists the services each process hosts; **Go to service** in the process menu and **Go to process** in the service menu jump between them.
+- **Debug log** — startup failures and crashes, from the window and the elevated helper, go to `resmonx.log` in the data folder; **Open folder** under Options → Support.
 - **Global hotkey** — set one in Options (System Explorer used Ctrl+Alt+Insert) to show ResmonX from any app, or hide it when it is already in front.
 - **Portable mode** — put an empty `resmonx.portable` file next to `resmonx.exe` (or launch with `--portable`) and every setting, the history, the statistics and WebView2's own data go to a `data` folder beside it, leaving nothing in `%LOCALAPPDATA%`. Updates and start with Windows are off in that mode, since both write outside the folder.
 - **Options** — one section for every preference: language, start with Windows, the global hotkey, the section shown at launch, refresh interval, table heatmap, core view, list or tree, the Apps / Background split and alert thresholds.

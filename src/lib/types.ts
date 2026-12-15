@@ -301,6 +301,7 @@ export interface FirewallRule {
 export interface Snapshot {
   cpu: CpuSnapshot;
   memory: MemorySnapshot;
+  kernel: KernelSnapshot;
   processes: ProcessSnapshot[];
   nics: NicSnapshot[];
   connections: Connection[];
@@ -331,6 +332,7 @@ export interface History {
   diskIo: Record<number, number[]>;
   batt: number[];
   battMw: number[];
+  nonpaged: number[]; // kernel non-paged pool, bytes
 }
 
 // the connection a row points at, when it has one
@@ -440,4 +442,16 @@ export interface Program {
   system_component: boolean;
   update: boolean;
   uninstaller_exists: boolean;
+}
+
+// GetPerformanceInfo totals (mirrors KernelSnapshot in monitor/mod.rs)
+export interface KernelSnapshot {
+  paged_pool: number;
+  nonpaged_pool: number;
+  system_cache: number;
+  commit_peak: number;
+  handles: number;
+  threads: number;
+  processes: number;
+  uptime_s: number;
 }

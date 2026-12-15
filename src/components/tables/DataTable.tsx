@@ -13,7 +13,7 @@ import {
   type VisibilityState,
 } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, DownloadIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, CopyIcon, DownloadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useProcessMenu } from "@/components/process/ProcessMenu";
@@ -23,7 +23,7 @@ import { useI18n } from "@/lib/i18n";
 import { takeFilterIntent, useFilterIntent } from "@/lib/launchIntent";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { csvName, saveCsv, toCsv } from "@/lib/csv";
-import { revealItemInDir } from "@/lib/tauri";
+import { revealItemInDir, writeText } from "@/lib/tauri";
 import { ColumnPicker } from "./ColumnPicker";
 import { ColResizer, useColumnWidths, useMarquee } from "./colResize";
 import type { CtxTarget } from "@/lib/types";
@@ -233,7 +233,8 @@ export function DataTable<T>({
     getRowId,
   });
 
-  const exportCsv = async () => {
+  // visible columns of the filtered rows, as the CSV export and Copy see them
+  const tableData = () => {
     const cols = table.getVisibleLeafColumns().filter((c) => c.accessorFn || c.columnDef.meta?.csv);
     const head = cols.map((c) => (typeof c.columnDef.header === "string" ? c.columnDef.header : c.id));
     // own values, not a tree parent's branch totals; every row, collapsed or not
@@ -245,6 +246,23 @@ export function DataTable<T>({
         return typeof v === "object" && v !== null ? JSON.stringify(v) : (v as string | number);
       });
     });
+    return { head, rows };
+  };
+
+  // tab-separated text: pastes as a table into Excel, mail or chat
+  const copyTable = async () => {
+    const { head, rows } = tableData();
+    const cell = (v: unknown) => (v == null ? "" : String(v).replace(/[\t\r\n]+/g, " "));
+    try {
+      await writeText([head, ...rows].map((r) => r.map(cell).join("\t")).join("\r\n"));
+      toast.success(t("table.copied", { n: rows.length }));
+    } catch (e) {
+      toast.error(String(e));
+    }
+  };
+
+  const exportCsv = async () => {
+    const { head, rows } = tableData();
     try {
       const path = await saveCsv(csvName(exportName!), toCsv(head, rows));
       if (path) {
@@ -272,10 +290,16 @@ export function DataTable<T>({
           {(columnsKey || exportName) && (
             <div className="table-tools">
               {exportName && (
-                <Button variant="outline" size="sm" onClick={exportCsv}>
-                  <DownloadIcon />
-                  {t("table.exportCsv")}
-                </Button>
+                <>
+                  <Button variant="outline" size="sm" onClick={() => void copyTable()}>
+                    <CopyIcon />
+                    {t("table.copy")}
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={exportCsv}>
+                    <DownloadIcon />
+                    {t("table.exportCsv")}
+                  </Button>
+                </>
               )}
               {columnsKey && (
                 <ColumnPicker
