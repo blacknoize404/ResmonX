@@ -71,6 +71,10 @@ Bandwidth limiting is out of scope — throttling packets requires a kernel-mode
 - **Performance alerts** — a native Windows notification fires when CPU, RAM or disk stays above its threshold for ~15 s, naming the top consuming process. Thresholds are configurable per metric and alerts also work from the tray.
 - **In-app updater** — checks for new releases and installs signed updates in place, preserving pins and settings.
 - **Start with Windows** — optional autostart; when launched at sign-in, ResmonX starts minimized in the tray.
+- **Replace Task Manager** — a switch in Options makes Ctrl+Shift+Esc, Task Manager in the taskbar menu and `taskmgr` open ResmonX on Processes (an Image File Execution Options `Debugger` value, written by the elevated helper; not in portable mode). Turning it off, or uninstalling, brings Windows Task Manager back. If ResmonX ever fails to open, remove it by hand from an admin terminal:
+  ```
+  reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe" /v Debugger /f
+  ```
 - **Status bar** — a line at the bottom with processes, threads, handles, committed memory, uptime and whether monitoring runs with admin rights (it can be turned off in Options).
 - **Tables** — besides the CSV export, **Copy** puts the visible columns of the filtered rows on the clipboard as tab-separated text, which pastes as a table into Excel or a message. In Processes, an optional **Services** column lists the services each process hosts; **Go to service** in the process menu and **Go to process** in the service menu jump between them.
 - **Debug log** — startup failures and crashes, from the window and the elevated helper, go to `resmonx.log` in the data folder; **Open folder** under Options → Support.

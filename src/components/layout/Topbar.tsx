@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { AdminButton } from "@/components/layout/AdminButton";
 import { AlertsButton } from "@/components/layout/AlertsButton";
 import { UpdateButton } from "@/components/layout/UpdateButton";
+import { WindowControls } from "@/components/layout/WindowControls";
 import { sevClass } from "@/lib/format";
 import { mainGpu } from "@/lib/gpu";
 import { useI18n } from "@/lib/i18n";
@@ -19,6 +21,20 @@ function Stat({ label, value, pct }: { label: string; value: string; pct?: numbe
   );
 }
 
+// The topbar doubles as the titlebar (the window has no native chrome): drag
+// on empty areas, double-click toggles maximize. Interactive children opt out.
+const DRAG_EXCLUDE = "button, a, input, textarea, select, [role='button'], [data-no-drag]";
+
+function onDragMouseDown(e: React.MouseEvent) {
+  if (e.button !== 0 || (e.target as HTMLElement).closest(DRAG_EXCLUDE)) return;
+  void getCurrentWindow().startDragging();
+}
+
+function onDragDoubleClick(e: React.MouseEvent) {
+  if ((e.target as HTMLElement).closest(DRAG_EXCLUDE)) return;
+  void getCurrentWindow().toggleMaximize();
+}
+
 export function Topbar({ title, snapshot: s }: { title: string; snapshot: Snapshot | null }) {
   const { t } = useI18n();
   const { checkUpdates } = useSettings();
@@ -30,7 +46,11 @@ export function Topbar({ title, snapshot: s }: { title: string; snapshot: Snapsh
   const gpu = s ? mainGpu(s) : null;
   const memPct = s ? (s.memory.used / s.memory.total) * 100 : undefined;
   return (
-    <header className="topbar">
+    <header
+      className="topbar"
+      onMouseDown={onDragMouseDown}
+      onDoubleClick={onDragDoubleClick}
+    >
       <div className="view-title">{title}</div>
       <div className="topbar-right">
         <div className="topbar-stats">
@@ -46,6 +66,7 @@ export function Topbar({ title, snapshot: s }: { title: string; snapshot: Snapsh
         <AdminButton />
         <AlertsButton snapshot={s} />
         {checkUpdates && !locked && <UpdateButton />}
+        <WindowControls />
       </div>
     </header>
   );

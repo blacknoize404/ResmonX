@@ -19,8 +19,13 @@ import {
   getPortable,
   setAutostart,
   setElevateOnStart,
+  setTaskmgr,
+  taskmgrStatus,
   updatesLocked,
+  type TaskmgrStatus,
 } from "@/lib/tauri";
+import { useAdmin } from "@/lib/admin";
+import { toast } from "sonner";
 import { HotkeyField } from "@/components/layout/HotkeyField";
 
 // label + explanation on the left, its control on the right
@@ -89,6 +94,21 @@ export function Options() {
     void getPortable().then(setPortable);
   }, []);
   const [elevateOnStart, setElevateOnStartState] = useState(true);
+  // Task Manager replacement, read from the registry when the section opens
+  const [tm, setTm] = useState<TaskmgrStatus | null>(null);
+  const { elevated } = useAdmin();
+  useEffect(() => {
+    void taskmgrStatus().then(setTm);
+  }, []);
+  const toggleTaskmgr = async (on: boolean) => {
+    try {
+      await setTaskmgr(on);
+      toast.success(t(on ? "opt.taskmgrOn" : "opt.taskmgrOff"));
+    } catch (e) {
+      toast.error(String(e) === "admin" ? t("opt.taskmgrAdmin") : String(e));
+    }
+    setTm(await taskmgrStatus());
+  };
   const [locked, setLocked] = useState(false);
 
   // stored by the backend (it needs them before the page loads)
@@ -153,6 +173,27 @@ export function Options() {
         </Setting>
         <Setting label={t("opt.hotkey")} hint={t("opt.hotkeyHint")}>
           <HotkeyField />
+        </Setting>
+        <Setting
+          label={t("opt.taskmgr")}
+          hint={
+            portable
+              ? t("opt.taskmgrPortable")
+              : [
+                  t("opt.taskmgrHint"),
+                  tm?.other ? t("opt.taskmgrOther", { cmd: tm.other }) : "",
+                  elevated === false ? t("opt.taskmgrAdmin") : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")
+          }
+        >
+          <Switch
+            label={t("opt.taskmgr")}
+            checked={!!tm?.ours}
+            disabled={!tm || !!portable || (elevated === false && !tm.ours)}
+            onChange={(v) => void toggleTaskmgr(v)}
+          />
         </Setting>
         <Setting label={t("opt.elevate")} hint={t("opt.elevateHint")}>
           <Switch

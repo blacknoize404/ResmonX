@@ -82,6 +82,16 @@ export const listPrograms = () => invoke<Program[]>("list_programs");
 export const runUninstaller = (id: string, modify: boolean) => invoke("run_uninstaller", { id, modify });
 // Regedit at a key ("HKEY_LOCAL_MACHINE\…" or HKLM / HKCU short forms)
 export const openRegistry = (key: string) => invoke("open_registry", { key });
+// Replace Task Manager (IFEO). ours: the value points at this .exe; other:
+// another tool's replacement as registered. set_taskmgr fails with "admin"
+// when nothing elevated can write HKLM.
+export interface TaskmgrStatus {
+  ours: boolean;
+  other: string | null;
+}
+export const taskmgrStatus = () => invoke<TaskmgrStatus>("taskmgr_status");
+export const setTaskmgr = (on: boolean) => invoke<void>("set_taskmgr", { on });
+
 // debug log (resmonx.log in the data folder)
 export const debugLogPath = () => invoke<string>("debug_log_path");
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });

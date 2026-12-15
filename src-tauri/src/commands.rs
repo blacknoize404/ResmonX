@@ -531,3 +531,20 @@ pub async fn open_registry(key: String) -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?
 }
+
+// Replace Task Manager (IFEO Debugger on taskmgr.exe). The status is read here,
+// in the window process; writing HKLM needs the helper (or an elevated window).
+#[tauri::command]
+pub fn taskmgr_status() -> crate::monitor::taskmgr::TaskmgrStatus {
+    crate::monitor::taskmgr::status()
+}
+
+#[tauri::command]
+pub async fn set_taskmgr(app: AppHandle, on: bool) -> Result<(), String> {
+    run(app, move |backend| match backend {
+        Backend::Local(_) if !ipc::is_elevated() => Err("admin".to_string()),
+        Backend::Local(_) => crate::monitor::taskmgr::set(on),
+        Backend::Remote(c) => c.set_taskmgr(on),
+    })
+    .await?
+}

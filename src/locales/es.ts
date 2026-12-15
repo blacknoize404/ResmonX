@@ -647,4 +647,16 @@ export const es = {
   "col.services": "Servicios",
   "table.copy": "Copiar",
   "table.copied": "{n} filas copiadas",
+  "opt.taskmgr": "Sustituir al Administrador de tareas",
+  "opt.taskmgrHint": "Ctrl+Mayús+Esc, «Administrador de tareas» de la barra de tareas y taskmgr abren ResmonX en Procesos. Al desactivarlo vuelve el de Windows.",
+  "opt.taskmgrOther": "Ahora lo sustituye otro programa: {cmd}.",
+  "opt.taskmgrAdmin": "Cambiarlo necesita el modo administrador.",
+  "opt.taskmgrPortable": "No disponible en modo portable: si la carpeta desaparece, Ctrl+Mayús+Esc dejaría de funcionar.",
+  "opt.taskmgrOn": "ResmonX sustituye al Administrador de tareas",
+  "opt.taskmgrOff": "Vuelve el Administrador de tareas de Windows",
+
+  "win.minimize": "Minimizar",
+  "win.maximize": "Maximizar",
+  "win.restore": "Restaurar",
+  "win.close": "Cerrar",
 } as const;

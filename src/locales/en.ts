@@ -647,4 +647,16 @@ export const en: Record<keyof typeof es, string> = {
   "col.services": "Services",
   "table.copy": "Copy",
   "table.copied": "{n} rows copied",
+  "opt.taskmgr": "Replace Task Manager",
+  "opt.taskmgrHint": "Ctrl+Shift+Esc, Task Manager in the taskbar menu and taskmgr open ResmonX on Processes. Turn it off to get Windows' one back.",
+  "opt.taskmgrOther": "Another program replaces it now: {cmd}.",
+  "opt.taskmgrAdmin": "Changing it needs admin mode.",
+  "opt.taskmgrPortable": "Not available in portable mode: if the folder goes away, Ctrl+Shift+Esc would stop working.",
+  "opt.taskmgrOn": "ResmonX now replaces Task Manager",
+  "opt.taskmgrOff": "Windows Task Manager is back",
+
+  "win.minimize": "Minimize",
+  "win.maximize": "Maximize",
+  "win.restore": "Restore",
+  "win.close": "Close",
 };

@@ -5,6 +5,7 @@ mod hotkey;
 mod ipc;
 mod monitor;
 mod paths;
+mod snap;
 
 use commands::{Backend, Shared};
 use monitor::MonitorState;
@@ -250,6 +251,9 @@ fn apply_launch(app: &AppHandle, launch: &LaunchArgs, first: bool) {
 // start the helper later.
 fn start_backend(elevate: bool) -> Backend {
     if ipc::is_elevated() || !elevate {
+        if ipc::is_elevated() {
+            monitor::taskmgr::repair();
+        }
         return Backend::Local(MonitorState::new());
     }
     let pipe = ipc::gen_pipe_name();
@@ -310,6 +314,32 @@ fn build_widget(app: &tauri::AppHandle) {
     .shadow(false)
     .build();
 }
+
+// The borderless main window keeps square corners unless DWM rounds them
+// (Win11 only; ignored on Win10). The widget window is transparent and skips this.
+#[cfg(windows)]
+fn round_window_corners(app: &AppHandle) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
+    };
+    let Some(win) = app.get_webview_window("main") else {
+        return;
+    };
+    let Ok(hwnd) = win.hwnd() else { return };
+    let pref = DWMWCP_ROUND;
+    unsafe {
+        let _ = DwmSetWindowAttribute(
+            HWND(hwnd.0 as _),
+            DWMWA_WINDOW_CORNER_PREFERENCE,
+            &pref as *const _ as *const _,
+            std::mem::size_of_val(&pref) as u32,
+        );
+    }
+}
+
+#[cfg(not(windows))]
+fn round_window_corners(_app: &AppHandle) {}
 
 // Toggle the floating widget: create on first use, then show/hide.
 #[tauri::command]
@@ -436,6 +466,8 @@ pub fn run() {
             // The window is created hidden (tauri.conf.json); show it unless the
             // launch asks for the tray (autostart does).
             apply_launch(app.handle(), &launch, true);
+            round_window_corners(app.handle());
+            snap::init(app.handle());
 
             // global show/hide hotkey, if one is set
             let handle = app.handle().clone();
@@ -536,6 +568,9 @@ pub fn run() {
             commands::list_programs,
             commands::run_uninstaller,
             commands::open_registry,
+            commands::taskmgr_status,
+            snap::set_max_button,
+            commands::set_taskmgr,
             commands::service_control,
             commands::list_drivers,
             commands::list_devices,
