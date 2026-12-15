@@ -424,7 +424,9 @@ pub fn switch_to_window(pid: u32) -> Result<(), String> {
 }
 
 /// Split a Run-dialog style line into program and arguments: a quoted program,
-/// a whole line that is an existing path (spaces and all), or the first word.
+/// a whole line that is an existing path (spaces and all), an unquoted path up
+/// to ".exe" (uninstall strings often carry spaces without quotes), or the
+/// first word.
 fn split_command(cmd: &str) -> (String, String) {
     if let Some(rest) = cmd.strip_prefix('"') {
         if let Some(end) = rest.find('"') {
@@ -434,16 +436,22 @@ fn split_command(cmd: &str) -> (String, String) {
     if std::path::Path::new(cmd).exists() {
         return (cmd.to_string(), String::new());
     }
+    if let Some(i) = cmd.to_ascii_lowercase().find(".exe") {
+        let (file, args) = cmd.split_at(i + 4);
+        if std::path::Path::new(file).exists() {
+            return (file.to_string(), args.trim().to_string());
+        }
+    }
     match cmd.split_once(char::is_whitespace) {
         Some((file, args)) => (file.to_string(), args.trim().to_string()),
         None => (cmd.to_string(), String::new()),
     }
 }
 
-/// "New task": open a program, document, folder or URL like the Run dialog,
-/// optionally as administrator (UAC). Err("cancelled") if the prompt is declined.
-#[tauri::command]
-pub async fn run_task(command: String, admin: bool) -> Result<(), String> {
+/// Run a command line like the Run dialog (ShellExecuteEx), optionally as
+/// administrator. Blocking: a UAC prompt waits for an answer. Err("cancelled")
+/// when the prompt is declined.
+pub(crate) fn shell_run(cmd: &str, admin: bool) -> Result<(), String> {
     use windows::core::PCWSTR;
     use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
     use windows::Win32::UI::Shell::{
@@ -451,39 +459,75 @@ pub async fn run_task(command: String, admin: bool) -> Result<(), String> {
     };
     use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+    let (file, args) = split_command(cmd.trim());
+    let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
+    let (file_w, args_w) = (wide(&file), wide(&args));
+    let verb_w = wide(if admin { "runas" } else { "open" });
+    unsafe {
+        // ShellExecuteEx may call into COM shell extensions
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let mut sei = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            // errors come back to us instead of as shell message boxes
+            fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
+            lpVerb: PCWSTR(verb_w.as_ptr()),
+            lpFile: PCWSTR(file_w.as_ptr()),
+            lpParameters: if args.is_empty() { PCWSTR::null() } else { PCWSTR(args_w.as_ptr()) },
+            nShow: SW_SHOWNORMAL.0,
+            ..Default::default()
+        };
+        ShellExecuteExW(&mut sei).map_err(|e| {
+            // 1223 = the user declined the UAC prompt
+            if e.code().0 as u32 & 0xFFFF == 1223 {
+                "cancelled".to_string()
+            } else {
+                e.message().to_string()
+            }
+        })
+    }
+}
+
+/// "New task": open a program, document, folder or URL like the Run dialog,
+/// optionally as administrator (UAC). Err("cancelled") if the prompt is declined.
+#[tauri::command]
+pub async fn run_task(command: String, admin: bool) -> Result<(), String> {
     let cmd = command.trim().to_string();
     if cmd.is_empty() {
         return Err("empty".into());
     }
     // off the async runtime and the UI thread: a UAC prompt blocks until answered
+    tauri::async_runtime::spawn_blocking(move || shell_run(&cmd, admin))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+// ---------------------------------------------------------------------------
+// Programs section and "Open in Registry": window process, no helper. An
+// uninstaller or Regedit asks for its own elevation.
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+pub async fn list_programs() -> Result<Vec<crate::monitor::programs::Program>, String> {
+    tauri::async_runtime::spawn_blocking(crate::monitor::programs::list)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Start a program's uninstaller (`modify`: its repair / change command).
+#[tauri::command]
+pub async fn run_uninstaller(id: String, modify: bool) -> Result<(), String> {
+    use crate::monitor::programs::{modify_command, uninstall_command};
     tauri::async_runtime::spawn_blocking(move || {
-        let (file, args) = split_command(&cmd);
-        let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
-        let (file_w, args_w) = (wide(&file), wide(&args));
-        let verb_w = wide(if admin { "runas" } else { "open" });
-        unsafe {
-            // ShellExecuteEx may call into COM shell extensions
-            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
-            let mut sei = SHELLEXECUTEINFOW {
-                cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
-                // errors come back to us instead of as shell message boxes
-                fMask: SEE_MASK_FLAG_NO_UI | SEE_MASK_NOASYNC,
-                lpVerb: PCWSTR(verb_w.as_ptr()),
-                lpFile: PCWSTR(file_w.as_ptr()),
-                lpParameters: if args.is_empty() { PCWSTR::null() } else { PCWSTR(args_w.as_ptr()) },
-                nShow: SW_SHOWNORMAL.0,
-                ..Default::default()
-            };
-            ShellExecuteExW(&mut sei).map_err(|e| {
-                // 1223 = the user declined the UAC prompt
-                if e.code().0 as u32 & 0xFFFF == 1223 {
-                    "cancelled".to_string()
-                } else {
-                    e.message().to_string()
-                }
-            })
-        }
+        let cmd = if modify { modify_command(&id)? } else { uninstall_command(&id)? };
+        shell_run(&cmd, false)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_registry(key: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || crate::monitor::programs::open_in_regedit(&key))
+        .await
+        .map_err(|e| e.to_string())?
 }

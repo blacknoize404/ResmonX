@@ -75,6 +75,17 @@ const TABS: { id: TabId; icon: ReactNode }[] = [
     ),
   },
   {
+    id: "programs",
+    icon: (
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <rect x="3" y="3" width="6" height="6" rx="1" />
+        <rect x="11" y="3" width="6" height="6" rx="1" />
+        <rect x="3" y="11" width="6" height="6" rx="1" />
+        <path d="M14 11v6M11 14h6" />
+      </svg>
+    ),
+  },
+  {
     id: "drivers",
     icon: (
       <svg viewBox="0 0 20 20" aria-hidden="true">

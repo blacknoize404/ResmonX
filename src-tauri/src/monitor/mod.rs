@@ -21,6 +21,7 @@ mod procinfo;
 mod procmem;
 pub mod stats;
 mod services;
+pub mod programs;
 pub mod schedtasks;
 pub mod startup;
 mod threads;

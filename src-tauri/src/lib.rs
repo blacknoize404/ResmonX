@@ -38,9 +38,9 @@ fn arg_value(args: &[String], key: &str) -> Option<String> {
 }
 
 // Sections a launch can open with --tab (TabId in src/lib/tabs.ts).
-const TABS: [&str; 15] = [
-    "overview", "cpu", "memory", "disk", "network", "processes", "services", "startup", "drivers", "history", "stats", "gpu",
-    "battery", "hardware", "options",
+const TABS: [&str; 16] = [
+    "overview", "cpu", "memory", "disk", "network", "processes", "services", "startup",
+    "programs", "drivers", "history", "stats", "gpu", "battery", "hardware", "options",
 ];
 
 /// What the command line asks for, on a first launch or forwarded by a second one:
@@ -513,6 +513,9 @@ pub fn run() {
             get_hotkey,
             set_hotkey,
             get_portable,
+            commands::list_programs,
+            commands::run_uninstaller,
+            commands::open_registry,
             commands::service_control,
             commands::list_drivers,
             commands::list_devices,

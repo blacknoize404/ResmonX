@@ -13,7 +13,7 @@ import { requestAdmin, useAdmin } from "@/lib/admin";
 import { lookup } from "@/components/process/FileInfo";
 import { openFileDetail } from "@/lib/detail";
 import { useI18n } from "@/lib/i18n";
-import { removeStartupItem, revealItemInDir, setStartupEnabled, writeText } from "@/lib/tauri";
+import { removeStartupItem, revealItemInDir, setStartupEnabled, writeText, openRegistry } from "@/lib/tauri";
 import type { StartupItem } from "@/lib/types";
 
 export const isMachine = (s: StartupItem) => s.source !== "run_user" && s.source !== "folder_user";
@@ -54,7 +54,7 @@ export function useStartupActions(reload: () => void) {
   );
 
   return useCallback(
-    async (item: StartupItem, action: "enable" | "disable" | "reveal" | "copy" | "remove" | "details" | "vt" | "web") => {
+    async (item: StartupItem, action: "enable" | "disable" | "reveal" | "copy" | "remove" | "details" | "vt" | "web" | "registry") => {
       const name = itemLabel(item);
       try {
         switch (action) {
@@ -68,6 +68,10 @@ export function useStartupActions(reload: () => void) {
             return;
           case "details":
             openFileDetail(item.target);
+            return;
+          case "registry":
+            // location holds the Run key ("HKCU\…\Run")
+            await openRegistry(item.location);
             return;
           case "vt":
           case "web":
@@ -165,6 +169,9 @@ export function useStartupMenu(run: ReturnType<typeof useStartupActions>) {
       </Item>
       <Item disabled={!item.exists || !item.target} onClick={() => act("web")}>
         {t("file.searchWeb")}
+      </Item>
+      <Item disabled={!item.source.startsWith("run")} onClick={() => act("registry")}>
+        {t("reg.open")}
       </Item>
       <Item onClick={() => act("copy")}>{t("startup.copyCommand")}</Item>
       <Separator />

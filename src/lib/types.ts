@@ -422,3 +422,22 @@ export interface HardwareInfo {
   disks: HwDisk[];
   network: HwNet[];
 }
+
+// Programs section (list_programs; mirrors monitor/programs.rs)
+export interface Program {
+  id: string; // "<scope>|<subkey>"
+  scope: "machine" | "machine32" | "user";
+  name: string;
+  publisher: string;
+  version: string;
+  install_date: string; // "YYYY-MM-DD" or ""
+  size: number; // bytes, as declared by the installer; 0 if unknown
+  location: string;
+  uninstall: string;
+  modify: string; // repair / change command, "" if none
+  icon: string; // exe or icon file that represents it
+  key: string; // full registry key
+  system_component: boolean;
+  update: boolean;
+  uninstaller_exists: boolean;
+}

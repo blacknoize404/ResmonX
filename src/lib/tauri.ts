@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { FileInfo, StatsReport, HistoryEvent, DeviceInfo, DriverInfo, HardwareInfo, ModuleInfo, OpenFile, Snapshot, StartupItem } from "./types";
+import type { FileInfo, StatsReport, HistoryEvent, DeviceInfo, DriverInfo, HardwareInfo, ModuleInfo, OpenFile, Snapshot, StartupItem, Program } from "./types";
 
 // Typed wrappers around the backend commands (contract unchanged).
 export const getSnapshot = () => invoke<Snapshot>("get_snapshot");
@@ -77,6 +77,11 @@ export const getHotkey = () => invoke<Hotkey | null>("get_hotkey");
 export const setHotkey = (hotkey: Hotkey | null) => invoke("set_hotkey", { hotkey });
 // data folder when running portable, null otherwise
 export const getPortable = () => invoke<string | null>("get_portable");
+// installed programs; uninstall / repair run the program's own command
+export const listPrograms = () => invoke<Program[]>("list_programs");
+export const runUninstaller = (id: string, modify: boolean) => invoke("run_uninstaller", { id, modify });
+// Regedit at a key ("HKEY_LOCAL_MACHINE\…" or HKLM / HKCU short forms)
+export const openRegistry = (key: string) => invoke("open_registry", { key });
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });

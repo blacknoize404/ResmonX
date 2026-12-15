@@ -9,6 +9,7 @@ export type TabId =
   | "processes"
   | "services"
   | "startup"
+  | "programs"
   | "drivers"
   | "history"
   | "stats"
@@ -27,6 +28,7 @@ export const TITLES: Record<TabId, MsgKey> = {
   processes: "tab.processes",
   services: "tab.services",
   startup: "tab.startup",
+  programs: "tab.programs",
   drivers: "tab.drivers",
   history: "tab.history",
   stats: "tab.stats",

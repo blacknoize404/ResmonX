@@ -58,7 +58,23 @@ function Switch({
   );
 }
 
-const START_TABS: TabId[] = ["overview", "cpu", "memory", "disk", "network", "processes", "services", "gpu", "battery", "hardware"];
+const START_TABS: TabId[] = [
+  "overview",
+  "cpu",
+  "memory",
+  "disk",
+  "network",
+  "processes",
+  "services",
+  "startup",
+  "programs",
+  "drivers",
+  "history",
+  "stats",
+  "gpu",
+  "battery",
+  "hardware",
+];
 
 export function Options() {
   const { t, lang, setLang } = useI18n();

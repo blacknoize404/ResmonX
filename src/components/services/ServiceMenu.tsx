@@ -13,7 +13,7 @@ import { requestAdmin, useAdmin } from "@/lib/admin";
 import { lookup } from "@/components/process/FileInfo";
 import { openFileDetail } from "@/lib/detail";
 import { useI18n, type MsgKey } from "@/lib/i18n";
-import { revealItemInDir, serviceControl, writeText } from "@/lib/tauri";
+import { revealItemInDir, serviceControl, writeText, openRegistry } from "@/lib/tauri";
 import type { ServiceSnapshot } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -90,6 +90,13 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
     }
     if (action === "details") {
       openFileDetail(svc.path);
+      return;
+    }
+    if (action === "registry") {
+      // services and drivers share this key
+      await openRegistry(`HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\${svc.name}`).catch((e) =>
+        toast.error(String(e)),
+      );
       return;
     }
     if (action === "vt" || action === "web") {
@@ -188,6 +195,7 @@ export function useServiceMenu(opts: { driver?: boolean; onDone?: () => void } =
             <Item onClick={() => act("web")}>{t("file.searchWeb")}</Item>
           </>
         )}
+        <Item onClick={() => act("registry")}>{t("reg.open")}</Item>
         <Item onClick={() => act("copy")}>{t("svc.copyName")}</Item>
       </div>
       {anchor && !locked && (

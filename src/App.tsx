@@ -21,6 +21,7 @@ import { Network } from "@/components/views/Network";
 import { Processes } from "@/components/views/Processes";
 import { Services } from "@/components/views/Services";
 import { Startup } from "@/components/views/Startup";
+import { Programs } from "@/components/views/Programs";
 import { Drivers } from "@/components/views/Drivers";
 import { HistoryView } from "@/components/views/HistoryView";
 import { Stats } from "@/components/views/Stats";
@@ -39,6 +40,7 @@ const FILTER_KEYS: Partial<Record<TabId, string>> = {
   processes: "processes",
   services: "services",
   startup: "startup",
+  programs: "programs",
   drivers: "drivers",
   history: "history",
   disk: "openfiles",
@@ -68,6 +70,8 @@ function ViewSwitch({
       return <Processes snapshot={snapshot} history={history} />;
     case "services":
       return <Services snapshot={snapshot} history={history} />;
+    case "programs":
+      return <Programs />;
     case "startup":
       return <Startup />;
     case "drivers":
