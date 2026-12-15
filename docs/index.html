@@ -92,9 +92,9 @@
         <h2 class="reveal" data-i18n="feat_title">Todo lo que ves, y lo que otros esconden</h2>
         <div class="grid">
           <article class="card reveal">
-            <span class="tag" data-i18n="c1_tag">9 vistas</span>
+            <span class="tag" data-i18n="c1_tag">14 vistas</span>
             <h3 data-i18n="c1_h">Todo el sistema, de un vistazo</h3>
-            <p data-i18n="c1_p">Resumen, CPU, memoria, disco, red, procesos, GPU, batería y la ficha del equipo. La misma información que el Monitor de recursos, ordenada para leerse.</p>
+            <p data-i18n="c1_p">Resumen, CPU, memoria, disco, red, procesos, servicios, inicio, drivers, historial, estadísticas, GPU, batería y la ficha del equipo. Lo del Monitor de recursos y del Administrador de tareas, ordenado para leerse.</p>
           </article>
           <article class="card reveal">
             <span class="tag" data-i18n="c2_tag">etw</span>
@@ -104,7 +104,7 @@
           <article class="card reveal">
             <span class="tag" data-i18n="c3_tag">acciones</span>
             <h3 data-i18n="c3_h">Control con clic derecho</h3>
-            <p data-i18n="c3_p">Finaliza, finaliza el árbol, suspende o reanuda un proceso; abre su ubicación o copia su ruta. En cualquier tabla, incluido el widget.</p>
+            <p data-i18n="c3_p">Cambia a su ventana, finaliza el árbol, suspende o reanuda, cambia la prioridad, abre su ubicación o copia su ruta. En cualquier tabla, incluido el widget.</p>
           </article>
           <article class="card reveal">
             <span class="tag" data-i18n="c10_tag">cortafuegos</span>
@@ -125,6 +125,26 @@
             <span class="tag" data-i18n="c11_tag">en uso</span>
             <h3 data-i18n="c11_h">¿Quién bloquea ese archivo?</h3>
             <p data-i18n="c11_p">Mira qué app tiene abierto cada archivo y libéralo sin reiniciar. Expulsa memorias USB y tarjetas SD con seguridad, sin salir de ResmonX.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c14_tag">servicios</span>
+            <h3 data-i18n="c14_h">Servicios e inicio, bajo control</h3>
+            <p data-i18n="c14_p">Inicia, detén o reinicia servicios y cambia su tipo de inicio. Decide qué arranca con Windows: claves Run, carpeta Inicio y tareas programadas.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c15_tag">drivers</span>
+            <h3 data-i18n="c15_h">Drivers y dispositivos</h3>
+            <p data-i18n="c15_p">Cada controlador del kernel con su estado y su archivo, y el árbol de dispositivos con los que tienen problemas a la vista.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c16_tag">historial</span>
+            <h3 data-i18n="c16_h">Lo que pasó mientras no mirabas</h3>
+            <p data-i18n="c16_p">Historial de procesos, conexiones y errores de Windows, y estadísticas de hasta 7 días con mínimo, media y máximo.</p>
+          </article>
+          <article class="card reveal">
+            <span class="tag" data-i18n="c17_tag">firma</span>
+            <h3 data-i18n="c17_h">¿De fiar o no?</h3>
+            <p data-i18n="c17_p">Panel de cada proceso con gráficas, módulos, archivos y conexiones. Comprueba su firma digital y su hash en VirusTotal sin subir nada.</p>
           </article>
           <article class="card reveal">
             <span class="tag" data-i18n="c4_tag">orden</span>
@@ -204,15 +224,15 @@
           hero_meta: "Windows 10 / 11 &nbsp;·&nbsp; MIT &nbsp;·&nbsp; ~4&nbsp;MB &nbsp;·&nbsp; sin telemetría",
           feat_eyebrow: "Qué muestra",
           feat_title: "Todo lo que ves, y lo que otros esconden",
-          c1_tag: "9 vistas",
+          c1_tag: "14 vistas",
           c1_h: "Todo el sistema, de un vistazo",
-          c1_p: "Resumen, CPU, memoria, disco, red, procesos, GPU, batería y la ficha del equipo. La misma información que el Monitor de recursos, ordenada para leerse.",
+          c1_p: "Resumen, CPU, memoria, disco, red, procesos, servicios, inicio, drivers, historial, estadísticas, GPU, batería y la ficha del equipo. Lo del Monitor de recursos y del Administrador de tareas, ordenado para leerse.",
           c2_tag: "etw",
           c2_h: "Red por proceso, disco por archivo",
           c2_p: "Qué proceso usa la red y qué archivo se lee o escribe, en tiempo real, con trazas ETW del kernel.",
           c3_tag: "acciones",
           c3_h: "Control con clic derecho",
-          c3_p: "Finaliza, finaliza el árbol, suspende o reanuda un proceso; abre su ubicación o copia su ruta. En cualquier tabla, incluido el widget.",
+          c3_p: "Cambia a su ventana, finaliza el árbol, suspende o reanuda, cambia la prioridad, abre su ubicación o copia su ruta. En cualquier tabla, incluido el widget.",
           c10_tag: "cortafuegos",
           c10_h: "Corta y bloquea la red",
           c10_p: "Cierra una conexión TCP concreta, o bloquea toda la red de un proceso o de una IP remota. Las reglas se borran al cerrar ResmonX: nadie se queda sin internet por un olvido.",
@@ -225,6 +245,18 @@
           c11_tag: "en uso",
           c11_h: "¿Quién bloquea ese archivo?",
           c11_p: "Mira qué app tiene abierto cada archivo y libéralo sin reiniciar. Expulsa memorias USB y tarjetas SD con seguridad, sin salir de ResmonX.",
+          c14_tag: "servicios",
+          c14_h: "Servicios e inicio, bajo control",
+          c14_p: "Inicia, detén o reinicia servicios y cambia su tipo de inicio. Decide qué arranca con Windows: claves Run, carpeta Inicio y tareas programadas.",
+          c15_tag: "drivers",
+          c15_h: "Drivers y dispositivos",
+          c15_p: "Cada controlador del kernel con su estado y su archivo, y el árbol de dispositivos con los que tienen problemas a la vista.",
+          c16_tag: "historial",
+          c16_h: "Lo que pasó mientras no mirabas",
+          c16_p: "Historial de procesos, conexiones y errores de Windows, y estadísticas de hasta 7 días con mínimo, media y máximo.",
+          c17_tag: "firma",
+          c17_h: "¿De fiar o no?",
+          c17_p: "Panel de cada proceso con gráficas, módulos, archivos y conexiones. Comprueba su firma digital y su hash en VirusTotal sin subir nada.",
           c4_tag: "orden",
           c4_h: "Tablas que responden",
           c4_p: "Ordena cualquier columna con un clic y un mapa de calor resalta al instante lo que consume tus recursos.",
@@ -269,15 +301,15 @@
           hero_meta: "Windows 10 / 11 &nbsp;·&nbsp; MIT &nbsp;·&nbsp; ~4&nbsp;MB &nbsp;·&nbsp; no telemetry",
           feat_eyebrow: "What it shows",
           feat_title: "Everything you see — and what others hide",
-          c1_tag: "9 views",
+          c1_tag: "14 views",
           c1_h: "The whole system, at a glance",
-          c1_p: "Overview, CPU, memory, disk, network, processes, GPU, battery and a system spec sheet. The same data as Resource Monitor, laid out to be read.",
+          c1_p: "Overview, CPU, memory, disk, network, processes, services, startup, drivers, history, statistics, GPU, battery and a system spec sheet. What Resource Monitor and Task Manager show, laid out to be read.",
           c2_tag: "etw",
           c2_h: "Network per process, disk per file",
           c2_p: "Which process uses the network and which file is read or written, in real time, via kernel ETW traces.",
           c3_tag: "actions",
           c3_h: "Right-click control",
-          c3_p: "End, end tree, suspend or resume a process; open its location or copy its path. In any table, the widget included.",
+          c3_p: "Switch to its window, end it or its tree, suspend or resume, change its priority, open its location or copy its path. In any table, the widget included.",
           c10_tag: "firewall",
           c10_h: "Cut and block network traffic",
           c10_p: "Close one specific TCP connection, or block a whole process or a remote IP. Rules are dropped when ResmonX exits, so a forgotten block never leaves you offline.",
@@ -290,6 +322,18 @@
           c11_tag: "in use",
           c11_h: "Who is locking that file?",
           c11_p: "See which app holds each open file and release it without rebooting. Safely eject USB drives and SD cards without leaving ResmonX.",
+          c14_tag: "services",
+          c14_h: "Services and startup, under control",
+          c14_p: "Start, stop or restart services and change their startup type. Decide what runs with Windows: Run keys, the Startup folder and scheduled tasks.",
+          c15_tag: "drivers",
+          c15_h: "Drivers and devices",
+          c15_p: "Every kernel driver with its state and file, and the device tree with the ones in trouble in plain sight.",
+          c16_tag: "history",
+          c16_h: "What happened while you weren't looking",
+          c16_p: "A history of processes, connections and Windows errors, and statistics over up to 7 days with minimum, average and maximum.",
+          c17_tag: "signature",
+          c17_h: "Trust it or not?",
+          c17_p: "A panel per process with graphs, modules, files and connections. Check its digital signature and look its hash up on VirusTotal without uploading anything.",
           c4_tag: "sort",
           c4_h: "Tables that respond",
           c4_p: "Sort any column with a click, and a heatmap instantly highlights what's eating your resources.",
