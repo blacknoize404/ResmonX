@@ -14,10 +14,12 @@ import { TITLES, type TabId } from "@/lib/tabs";
 import {
   getAutostart,
   getElevateOnStart,
+  getPortable,
   setAutostart,
   setElevateOnStart,
   updatesLocked,
 } from "@/lib/tauri";
+import { HotkeyField } from "@/components/layout/HotkeyField";
 
 // label + explanation on the left, its control on the right
 function Setting({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -63,6 +65,11 @@ export function Options() {
   const st = useSettings();
   const alerts = useAlertSettings();
   const [autostart, setAutostartState] = useState(false);
+  // data folder when running portable: autostart would write to the registry
+  const [portable, setPortable] = useState<string | null>(null);
+  useEffect(() => {
+    void getPortable().then(setPortable);
+  }, []);
   const [elevateOnStart, setElevateOnStartState] = useState(true);
   const [locked, setLocked] = useState(false);
 
@@ -110,12 +117,24 @@ export function Options() {
             ]}
           />
         </Setting>
-        <Setting label={t("settings.autostart")} hint={t("settings.autostartHint")}>
+        {portable && (
+          <Setting label={t("opt.portable")} hint={t("opt.portableHint", { dir: portable })}>
+            <span className="mono opt-hint">{t("opt.portableOn")}</span>
+          </Setting>
+        )}
+        <Setting
+          label={t("settings.autostart")}
+          hint={portable ? t("opt.autostartPortable") : t("settings.autostartHint")}
+        >
           <Switch
             label={t("settings.autostart")}
-            checked={autostart}
+            checked={autostart && !portable}
+            disabled={!!portable}
             onChange={(v) => void toggleAutostart(v)}
           />
+        </Setting>
+        <Setting label={t("opt.hotkey")} hint={t("opt.hotkeyHint")}>
+          <HotkeyField />
         </Setting>
         <Setting label={t("opt.elevate")} hint={t("opt.elevateHint")}>
           <Switch

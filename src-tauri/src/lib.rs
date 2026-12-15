@@ -1,7 +1,9 @@
 mod commands;
 mod export;
+mod hotkey;
 mod ipc;
 mod monitor;
+mod paths;
 
 use commands::{Backend, Shared};
 use monitor::MonitorState;
@@ -69,22 +71,37 @@ fn parse_launch(args: &[String]) -> LaunchArgs {
     }
 }
 
-// Preferences Rust needs before the page loads, in <app config dir>/launch.json.
-// The rest of the settings live in the frontend's localStorage.
+// Preferences Rust needs before the page loads, in <app config dir>/launch.json
+// (the data folder in portable mode). The rest of the settings live in the
+// frontend's localStorage.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct LaunchConfig {
     elevate_on_start: bool,
+    /// global show/hide hotkey, off by default
+    hotkey: Option<hotkey::Hotkey>,
 }
 
 impl Default for LaunchConfig {
     fn default() -> Self {
-        Self { elevate_on_start: true }
+        Self { elevate_on_start: true, hotkey: None }
     }
 }
 
 fn config_path(app: &AppHandle) -> Option<std::path::PathBuf> {
+    if paths::portable() {
+        return Some(paths::data_dir().join("launch.json"));
+    }
     app.path().app_config_dir().ok().map(|d| d.join("launch.json"))
+}
+
+fn write_config(app: &AppHandle, cfg: &LaunchConfig) -> Result<(), String> {
+    let path = config_path(app).ok_or("no config dir")?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string(cfg).map_err(|e| e.to_string())?;
+    std::fs::write(path, json).map_err(|e| e.to_string())
 }
 
 fn read_config(app: &AppHandle) -> LaunchConfig {
@@ -101,13 +118,47 @@ fn get_elevate_on_start(app: AppHandle) -> bool {
 
 #[tauri::command]
 fn set_elevate_on_start(app: AppHandle, enabled: bool) -> Result<(), String> {
-    let path = config_path(&app).ok_or("no config dir")?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let mut cfg = read_config(&app);
+    cfg.elevate_on_start = enabled;
+    write_config(&app, &cfg)
+}
+
+#[tauri::command]
+fn get_hotkey(app: AppHandle) -> Option<hotkey::Hotkey> {
+    read_config(&app).hotkey
+}
+
+/// Register the show/hide hotkey (None clears it) and save it. Err("taken")
+/// when another app already holds the combination; the old one stays then.
+#[tauri::command]
+fn set_hotkey(app: AppHandle, hotkey: Option<hotkey::Hotkey>) -> Result<(), String> {
+    let mut cfg = read_config(&app);
+    if !hotkey::set(hotkey.clone()) {
+        // put the previous one back
+        hotkey::set(cfg.hotkey.clone());
+        return Err("taken".into());
     }
-    let json = serde_json::to_string(&LaunchConfig { elevate_on_start: enabled })
-        .map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| e.to_string())
+    cfg.hotkey = hotkey;
+    write_config(&app, &cfg)
+}
+
+/// The data folder when running portable, None otherwise.
+#[tauri::command]
+fn get_portable() -> Option<String> {
+    paths::portable().then(|| paths::data_dir().to_string_lossy().into_owned())
+}
+
+/// Hotkey press: bring the window up, or hide it when it's already in front.
+fn toggle_main(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("main") else { return };
+    let shown = win.is_visible().unwrap_or(false) && !win.is_minimized().unwrap_or(false);
+    if shown && win.is_focused().unwrap_or(false) {
+        let _ = win.hide();
+    } else {
+        let _ = win.unminimize();
+        let _ = win.show();
+        let _ = win.set_focus();
+    }
 }
 
 // Started with --no-updates (e.g. by a package manager that owns the binary).
@@ -272,6 +323,7 @@ fn open_main_tab(app: tauri::AppHandle, tab: String) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
+    paths::init(&args);
 
     // Helper mode (elevated, no window): serves the monitoring over the pipe.
     if args.iter().any(|a| a == "--helper") {
@@ -291,6 +343,12 @@ pub fn run() {
 
     let launch = parse_launch(&args);
 
+    // Portable: WebView2's own data (localStorage, cache) goes to the data
+    // folder too. The variable wins over the folder Tauri passes.
+    if paths::portable() {
+        std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", paths::data_dir().join("webview"));
+    }
+
     tauri::Builder::default()
         // First, so a second launch hands its arguments to this instance and
         // exits before its setup runs: no second window, helper or UAC prompt.
@@ -308,7 +366,8 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .manage(PendingLaunch(Mutex::new(LaunchTarget { tab: launch.tab.clone(), pid: launch.pid })))
-        .manage(UpdatesLocked(launch.no_updates))
+        // a portable copy can't be updated in place by the installer
+        .manage(UpdatesLocked(launch.no_updates || paths::portable()))
         .on_window_event(|window, event| {
             // Closing the main window minimizes to tray instead of quitting;
             // "Salir" in the tray is the only real exit.
@@ -327,6 +386,16 @@ pub fn run() {
             // The window is created hidden (tauri.conf.json); show it unless the
             // launch asks for the tray (autostart does).
             apply_launch(app.handle(), &launch, true);
+
+            // global show/hide hotkey, if one is set
+            let handle = app.handle().clone();
+            hotkey::start(move || {
+                let h = handle.clone();
+                let _ = handle.run_on_main_thread(move || toggle_main(&h));
+            });
+            if let Some(hk) = read_config(app.handle()).hotkey {
+                hotkey::set(Some(hk));
+            }
 
             // Tray: toggle widget, restore main, autostart, quit.
             let widget_i =
@@ -410,6 +479,9 @@ pub fn run() {
             get_elevate_on_start,
             set_elevate_on_start,
             updates_locked,
+            get_hotkey,
+            set_hotkey,
+            get_portable,
             commands::service_control,
             commands::list_drivers,
             commands::list_devices,

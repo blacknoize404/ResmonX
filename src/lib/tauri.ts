@@ -58,6 +58,17 @@ export const setStartupEnabled = (id: string, enabled: boolean) =>
   invoke("set_startup_enabled", { id, enabled });
 // removes the Run value, or sends the Startup folder file to the Recycle Bin
 export const removeStartupItem = (id: string) => invoke("remove_startup_item", { id });
+// global show/hide hotkey: Win32 modifier bits, virtual-key code, display label
+export interface Hotkey {
+  mods: number;
+  vk: number;
+  label: string;
+}
+export const getHotkey = () => invoke<Hotkey | null>("get_hotkey");
+// rejects with "taken" when another app holds the combination
+export const setHotkey = (hotkey: Hotkey | null) => invoke("set_hotkey", { hotkey });
+// data folder when running portable, null otherwise
+export const getPortable = () => invoke<string | null>("get_portable");
 export const openMainTab = (tab: string) => invoke("open_main_tab", { tab });
 export const getAutostart = () => invoke<boolean>("get_autostart");
 export const setAutostart = (enabled: boolean) => invoke("set_autostart", { enabled });

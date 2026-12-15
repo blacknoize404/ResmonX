@@ -906,6 +906,15 @@
     overflow-wrap: anywhere;
   }
 
+  /* Options: global hotkey */
+  .hotkey-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .hotkey-rec {
+    color: var(--primary);
+  }
   /* options entry pinned to the bottom of the sidebar */
   .nav-bottom {
     margin-top: auto;

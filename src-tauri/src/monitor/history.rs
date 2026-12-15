@@ -90,9 +90,8 @@ fn now_ms() -> u64 {
 }
 
 fn data_path() -> Option<PathBuf> {
-    let dir = PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("ResmonX");
-    std::fs::create_dir_all(&dir).ok()?;
-    Some(dir.join("history.jsonl"))
+    // %LOCALAPPDATA%\ResmonX, or the portable data folder
+    Some(crate::paths::data_dir().join("history.jsonl"))
 }
 
 fn file_name(path: &str) -> String {

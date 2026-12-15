@@ -70,7 +70,9 @@ Bandwidth limiting is out of scope — throttling packets requires a kernel-mode
 - **Performance alerts** — a native Windows notification fires when CPU, RAM or disk stays above its threshold for ~15 s, naming the top consuming process. Thresholds are configurable per metric and alerts also work from the tray.
 - **In-app updater** — checks for new releases and installs signed updates in place, preserving pins and settings.
 - **Start with Windows** — optional autostart; when launched at sign-in, ResmonX starts minimized in the tray.
-- **Options** — one section for every preference: language, start with Windows, the section shown at launch, refresh interval, table heatmap, core view, list or tree, the Apps / Background split and alert thresholds.
+- **Global hotkey** — set one in Options (System Explorer used Ctrl+Alt+Insert) to show ResmonX from any app, or hide it when it is already in front.
+- **Portable mode** — put an empty `resmonx.portable` file next to `resmonx.exe` (or launch with `--portable`) and every setting, the history, the statistics and WebView2's own data go to a `data` folder beside it, leaving nothing in `%LOCALAPPDATA%`. Updates and start with Windows are off in that mode, since both write outside the folder.
+- **Options** — one section for every preference: language, start with Windows, the global hotkey, the section shown at launch, refresh interval, table heatmap, core view, list or tree, the Apps / Background split and alert thresholds.
 - **Bilingual UI** — Spanish and English; follows the system language unless you pick one.
 
 ### Command line
@@ -85,6 +87,7 @@ ResmonX runs as a single instance: launching it again brings the open window for
 | `--minimized` | Show the window minimized on the taskbar |
 | `--no-elevate` | Open without the UAC prompt; admin mode can still be enabled from the app (first launch only) |
 | `--no-updates` | No update check and no update button, whatever Options says (first launch only) |
+| `--portable` | Keep all data in a `data` folder next to the exe (same as a `resmonx.portable` file there) |
 
 For example, `resmonx.exe --tab processes` opens the process list, or switches the open window to it, and `resmonx.exe --pid 1234` shows the details of process 1234.
 

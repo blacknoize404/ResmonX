@@ -155,7 +155,12 @@ pub fn spawn_helper_elevated(pipe: &str, parent_pid: u32) -> Result<u32, SpawnEr
     let exe = std::env::current_exe().map_err(|_| SpawnErr::Other)?;
     let exe_w = to_wide(&exe.to_string_lossy());
     let verb_w = to_wide("runas");
-    let params_w = to_wide(&format!("--helper --pipe {pipe} --parent {parent_pid}"));
+    // the helper writes history/stats where the window decided (portable)
+    let data = crate::paths::data_dir();
+    let params_w = to_wide(&format!(
+        "--helper --pipe {pipe} --parent {parent_pid} --data \"{}\"",
+        data.to_string_lossy()
+    ));
     unsafe {
         // ShellExecuteEx may delegate to COM shell extensions; COM isn't
         // initialized yet at this point. STA is what WebView2 will want later.
