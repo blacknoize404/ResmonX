@@ -83,6 +83,10 @@ ResmonX runs as a single instance: launching it again brings the open window for
 |---|---|
 | `--tab <section>` | Open on a section: `overview`, `cpu`, `memory`, `disk`, `network`, `processes`, `services`, `startup`, `drivers`, `history`, `stats`, `gpu`, `battery`, `hardware` or `options` |
 | `--pid <n>` | Open the [detail panel](#process-details) of process `n` (a notice says so if no such process is running) |
+| `--name <exe>` | Open that process's detail panel by name (`--name chrome`); with several matches, the process list filtered by it |
+| `--path <file>` | Show which apps hold a file open: Disk → In use, filtered by that path |
+| `--filter <text>` | Type `text` into the section's filter, e.g. `--tab services --filter spooler` |
+| `--widget` | Show the floating widget |
 | `--tray` | Start in the tray without showing the window (on a later launch: leave the window as it is) |
 | `--minimized` | Show the window minimized on the taskbar |
 | `--no-elevate` | Open without the UAC prompt; admin mode can still be enabled from the app (first launch only) |

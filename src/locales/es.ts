@@ -598,4 +598,5 @@ export const es = {
   "opt.portableOn": "Activado",
   "opt.portableHint": "Ajustes, historial y estadísticas se guardan en {dir}. Las actualizaciones automáticas están desactivadas: sustituye la carpeta por la versión nueva.",
   "opt.autostartPortable": "No disponible en modo portable: escribiría en el Registro de Windows.",
+  "detail.noName": "No hay ningún proceso llamado «{name}».",
 } as const;

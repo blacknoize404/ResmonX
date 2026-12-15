@@ -11,7 +11,8 @@ import { useSnapshot } from "@/hooks/useSnapshot";
 import { useI18n } from "@/lib/i18n";
 import { TITLES, type TabId } from "@/lib/tabs";
 import { openDetail } from "@/lib/detail";
-import { setUiLanguage, takeLaunch } from "@/lib/tauri";
+import { setFilterIntent } from "@/lib/launchIntent";
+import { setUiLanguage, takeLaunch, type LaunchTarget } from "@/lib/tauri";
 import { Overview } from "@/components/views/Overview";
 import { Cpu } from "@/components/views/Cpu";
 import { Memory } from "@/components/views/Memory";
@@ -32,6 +33,16 @@ import { Hardware } from "@/components/views/Hardware";
 import { Options } from "@/components/views/Options";
 import { getSettings } from "@/lib/settings";
 import type { History, Snapshot } from "@/lib/types";
+
+// table a --filter goes to, per section (DataTable columnsKey / filterKey)
+const FILTER_KEYS: Partial<Record<TabId, string>> = {
+  processes: "processes",
+  services: "services",
+  startup: "startup",
+  drivers: "drivers",
+  history: "history",
+  disk: "openfiles",
+};
 
 function ViewSwitch({
   tab,
@@ -84,6 +95,8 @@ export default function App() {
   const { t, lang } = useI18n();
   // --pid asked for a process; opened once a snapshot shows whether it exists
   const [launchPid, setLaunchPid] = useState<number | null>(null);
+  // --name waits for a snapshot too: one match opens it, several filter Processes
+  const [launchName, setLaunchName] = useState<string | null>(null);
 
   // Retitle the tray menu and the window on startup and language change.
   useEffect(() => {
@@ -107,17 +120,22 @@ export default function App() {
     return () => document.removeEventListener("contextmenu", handler);
   }, []);
 
-  // Opened with --tab: that section wins over the start tab from Options.
+  // What the command line asks for: the first launch's on mount, later
+  // launches' through the "launch" event. --tab wins over the start tab.
   useEffect(() => {
-    void takeLaunch().then((l) => {
-      if (l.tab) setTab(l.tab as TabId);
+    const apply = (l: LaunchTarget) => {
+      if (l.path) {
+        setTab("disk");
+        setFilterIntent("openfiles", l.path);
+      } else if (l.tab) {
+        setTab(l.tab as TabId);
+      }
+      if (l.filter) setFilterIntent(FILTER_KEYS[(l.tab ?? "processes") as TabId] ?? "processes", l.filter);
       if (l.pid !== null) setLaunchPid(l.pid);
-    });
-  }, []);
-
-  // Later launches with --pid reach the running window as this event.
-  useEffect(() => {
-    const un = listen<number>("open-pid", (e) => setLaunchPid(e.payload));
+      if (l.name) setLaunchName(l.name);
+    };
+    void takeLaunch().then(apply);
+    const un = listen<LaunchTarget>("launch", (e) => apply(e.payload));
     return () => {
       void un.then((f) => f());
     };
@@ -129,6 +147,18 @@ export default function App() {
     else toast.error(t("detail.noPid", { pid: launchPid }));
     setLaunchPid(null);
   }, [launchPid, snapshot, t]);
+
+  useEffect(() => {
+    if (launchName === null || !snapshot) return;
+    const want = launchName.toLowerCase().replace(/\.exe$/, "");
+    const hits = snapshot.processes.filter((p) => p.name.toLowerCase().replace(/\.exe$/, "") === want);
+    if (hits.length === 1) openDetail(hits[0].pid);
+    else if (hits.length > 1) {
+      setTab("processes");
+      setFilterIntent("processes", launchName);
+    } else toast.error(t("detail.noName", { name: launchName }));
+    setLaunchName(null);
+  }, [launchName, snapshot, t]);
 
   // The widget's row clicks (and later launches with --tab) switch tabs.
   useEffect(() => {

@@ -139,6 +139,7 @@ export function OpenFiles({ s }: { s: Snapshot }) {
       ) : (
         <DataTable
           exportName="open-files"
+          filterKey="openfiles"
           data={rows}
           columns={columns}
           initialSorting={[{ id: "path", desc: false }]}

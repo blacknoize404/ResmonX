@@ -598,4 +598,5 @@ export const en: Record<keyof typeof es, string> = {
   "opt.portableOn": "On",
   "opt.portableHint": "Settings, history and statistics are saved in {dir}. Automatic updates are off: replace the folder with the new version.",
   "opt.autostartPortable": "Not available in portable mode: it would write to the Windows Registry.",
+  "detail.noName": "No process named \"{name}\" is running.",
 };

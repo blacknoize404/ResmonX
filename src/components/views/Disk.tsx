@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DiskCard } from "@/components/cards/resourceCards";
 import { MetricCard } from "@/components/cards/MetricCard";
@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { nameOrPid } from "@/lib/filters";
 import type { FileActivitySnapshot, ProcessSnapshot } from "@/lib/types";
 import type { ViewProps } from "./props";
+import { useFilterIntent } from "@/lib/launchIntent";
 
 interface FileRow extends FileActivitySnapshot {
   io: number;
@@ -26,6 +27,11 @@ interface DiskProc extends ProcessSnapshot {
 export function Disk({ snapshot: s, history }: ViewProps) {
   const { t } = useI18n();
   const [sub, setSub] = useState<"storage" | "open" | "files" | "proc">("storage");
+  // --path: "who holds this file" lives in In use
+  const pathIntent = useFilterIntent("openfiles");
+  useEffect(() => {
+    if (pathIntent !== null) setSub("open");
+  }, [pathIntent]);
   const read = s.processes.reduce((a, p) => a + p.read_bps, 0);
   const write = s.processes.reduce((a, p) => a + p.write_bps, 0);
   const busiest = s.disks.reduce((m, d) => Math.max(m, d.active_pct), 0);

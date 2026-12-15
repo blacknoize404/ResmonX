@@ -52,6 +52,14 @@ const TABS: [&str; 15] = [
 struct LaunchArgs {
     tab: Option<String>,
     pid: Option<u32>,
+    /// --name <exe>: that process's details (or Processes filtered if several)
+    name: Option<String>,
+    /// --path <file>: Disk > In use filtered by it ("who holds this file")
+    path: Option<String>,
+    /// --filter <text>: typed into the section's filter
+    filter: Option<String>,
+    /// --widget: show the floating widget
+    widget: bool,
     tray: bool,
     minimized: bool,
     no_elevate: bool,
@@ -64,6 +72,10 @@ fn parse_launch(args: &[String]) -> LaunchArgs {
             .map(|t| t.to_ascii_lowercase())
             .filter(|t| TABS.contains(&t.as_str())),
         pid: arg_value(args, "--pid").and_then(|p| p.trim().parse().ok()),
+        name: arg_value(args, "--name").map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
+        path: arg_value(args, "--path").map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
+        filter: arg_value(args, "--filter").filter(|n| !n.is_empty()),
+        widget: args.iter().any(|a| a == "--widget"),
         tray: args.iter().any(|a| a == "--tray" || a == "--autostart"),
         minimized: args.iter().any(|a| a == "--minimized"),
         no_elevate: args.iter().any(|a| a == "--no-elevate"),
@@ -177,6 +189,21 @@ fn updates_locked(locked: State<UpdatesLocked>) -> bool {
 struct LaunchTarget {
     tab: Option<String>,
     pid: Option<u32>,
+    name: Option<String>,
+    path: Option<String>,
+    filter: Option<String>,
+}
+
+impl LaunchTarget {
+    fn of(l: &LaunchArgs) -> Self {
+        Self {
+            tab: l.tab.clone(),
+            pid: l.pid,
+            name: l.name.clone(),
+            path: l.path.clone(),
+            filter: l.filter.clone(),
+        }
+    }
 }
 
 struct PendingLaunch(Mutex<LaunchTarget>);
@@ -189,13 +216,17 @@ fn take_launch(pending: State<PendingLaunch>) -> LaunchTarget {
 /// Show the main window the way `launch` asks; `first` is the app's own launch,
 /// otherwise a second launch forwarded by the single-instance plugin.
 fn apply_launch(app: &AppHandle, launch: &LaunchArgs, first: bool) {
-    // the first launch's tab and pid are already parked in PendingLaunch
+    // the first launch's target is already parked in PendingLaunch; later ones
+    // reach the open window as one event
     if !first {
-        if let Some(tab) = &launch.tab {
-            let _ = app.emit("switch-tab", tab);
-        }
-        if let Some(pid) = launch.pid {
-            let _ = app.emit("open-pid", pid);
+        let _ = app.emit("launch", LaunchTarget::of(launch));
+    }
+    if launch.widget {
+        match app.get_webview_window("widget") {
+            Some(w) => {
+                let _ = w.show();
+            }
+            None => build_widget(app),
         }
     }
     let Some(win) = app.get_webview_window("main") else { return };
@@ -365,7 +396,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
-        .manage(PendingLaunch(Mutex::new(LaunchTarget { tab: launch.tab.clone(), pid: launch.pid })))
+        .manage(PendingLaunch(Mutex::new(LaunchTarget::of(&launch))))
         // a portable copy can't be updated in place by the installer
         .manage(UpdatesLocked(launch.no_updates || paths::portable()))
         .on_window_event(|window, event| {

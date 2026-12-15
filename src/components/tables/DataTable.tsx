@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode, useEffect } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -20,6 +20,7 @@ import { useProcessMenu } from "@/components/process/ProcessMenu";
 import { openDetail } from "@/lib/detail";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
+import { takeFilterIntent, useFilterIntent } from "@/lib/launchIntent";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { csvName, saveCsv, toCsv } from "@/lib/csv";
 import { revealItemInDir } from "@/lib/tauri";
@@ -63,6 +64,8 @@ interface DataTableProps<T> {
   // Adds a "Columns" picker; the choice is saved in settings under this key.
   // hiddenByDefault: column ids that start hidden.
   columnsKey?: string;
+  // key a launch filter (--filter, --path) is addressed to; defaults to columnsKey
+  filterKey?: string;
   hiddenByDefault?: string[];
   // Adds "Export CSV": the visible columns of the filtered, sorted rows.
   // The file is named ResmonX-<exportName>-<date>.csv.
@@ -159,6 +162,7 @@ export function DataTable<T>({
   tree,
   groups,
   columnsKey,
+  filterKey,
   hiddenByDefault,
   exportName,
 }: DataTableProps<T>) {
@@ -166,6 +170,13 @@ export function DataTable<T>({
   // everything starts expanded; collapsing a branch is remembered by row id
   const [expanded, setExpanded] = useState<ExpandedState>(tree?.collapsed ? {} : true);
   const [query, setQuery] = useState("");
+  // a filter from the command line, typed in once the table is here
+  const intent = useFilterIntent(filterKey ?? columnsKey);
+  useEffect(() => {
+    if (intent === null) return;
+    setQuery(intent);
+    takeFilterIntent();
+  }, [intent]);
   const openMenu = useProcessMenu();
   const { t } = useI18n();
   const { widths, setWidth, resetAll } = useColumnWidths(columnsKey);
