@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
-import { Sidebar } from "@/components/layout/Sidebar";
+import { Sidebar, TAB_ORDER } from "@/components/layout/Sidebar";
+import { useShortcuts } from "@/lib/shortcuts";
 import { Topbar } from "@/components/layout/Topbar";
 import { ConfirmProvider } from "@/components/process/ConfirmProvider";
 import { ProcessMenuProvider } from "@/components/process/ProcessMenu";
@@ -97,6 +98,7 @@ function ViewSwitch({
 export default function App() {
   const [tab, setTab] = useState<TabId>(() => getSettings().startTab);
   const { snapshot, history } = useSnapshot();
+  useShortcuts(TAB_ORDER, tab, setTab);
   const { t, lang } = useI18n();
   const { statusBar } = useSettings();
   // --pid asked for a process; opened once a snapshot shows whether it exists

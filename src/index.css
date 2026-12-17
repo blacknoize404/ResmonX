@@ -358,6 +358,10 @@
     font-size: 9px;
     color: var(--primary);
   }
+  /* rows hold their order while hovered: the arrow dims to say so */
+  .rx-table thead th .sort-ind.held {
+    opacity: 0.45;
+  }
   .rx-table tbody td {
     padding: 6px 14px;
     border-top: 1px solid var(--border);

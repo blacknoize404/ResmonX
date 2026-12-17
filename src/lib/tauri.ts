@@ -84,13 +84,16 @@ export const runUninstaller = (id: string, modify: boolean) => invoke("run_unins
 export const openRegistry = (key: string) => invoke("open_registry", { key });
 // Replace Task Manager (IFEO). ours: the value points at this .exe; other:
 // another tool's replacement as registered. set_taskmgr fails with "admin"
-// when nothing elevated can write HKLM.
+// when nothing elevated can write HKLM, and with "other" when another tool's
+// value is there and replace is false (replacing saves it to put back).
 export interface TaskmgrStatus {
   ours: boolean;
   other: string | null;
 }
 export const taskmgrStatus = () => invoke<TaskmgrStatus>("taskmgr_status");
-export const setTaskmgr = (on: boolean) => invoke<void>("set_taskmgr", { on });
+export const setTaskmgr = (on: boolean, replace = false) => invoke<void>("set_taskmgr", { on, replace });
+// Windows' own Task Manager, even while replaced; "admin" when that needs the helper
+export const openWindowsTaskmgr = () => invoke<void>("open_windows_taskmgr");
 
 // debug log (resmonx.log in the data folder)
 export const debugLogPath = () => invoke<string>("debug_log_path");

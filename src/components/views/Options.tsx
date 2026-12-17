@@ -20,6 +20,7 @@ import {
   setAutostart,
   setElevateOnStart,
   setTaskmgr,
+  openWindowsTaskmgr,
   taskmgrStatus,
   updatesLocked,
   type TaskmgrStatus,
@@ -27,6 +28,7 @@ import {
 import { useAdmin } from "@/lib/admin";
 import { toast } from "sonner";
 import { HotkeyField } from "@/components/layout/HotkeyField";
+import { useConfirm } from "@/components/process/ConfirmProvider";
 
 // label + explanation on the left, its control on the right
 function Setting({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -100,15 +102,28 @@ export function Options() {
   useEffect(() => {
     void taskmgrStatus().then(setTm);
   }, []);
+  const confirm = useConfirm();
   const toggleTaskmgr = async (on: boolean) => {
     try {
-      await setTaskmgr(on);
+      try {
+        await setTaskmgr(on);
+      } catch (e) {
+        // another tool replaces it: only take over when asked, keeping its value
+        if (String(e) !== "other" || !(await confirm(t("opt.taskmgrReplace", { cmd: tm?.other ?? "" })))) throw e;
+        await setTaskmgr(on, true);
+      }
       toast.success(t(on ? "opt.taskmgrOn" : "opt.taskmgrOff"));
     } catch (e) {
-      toast.error(String(e) === "admin" ? t("opt.taskmgrAdmin") : String(e));
+      const msg = String(e);
+      if (msg !== "other") toast.error(msg === "admin" ? t("opt.taskmgrAdmin") : msg);
     }
     setTm(await taskmgrStatus());
   };
+  const openOriginal = () =>
+    openWindowsTaskmgr().catch((e) => {
+      const msg = String(e);
+      if (msg !== "cancelled") toast.error(msg === "admin" ? t("opt.taskmgrOpenAdmin") : msg);
+    });
   const [locked, setLocked] = useState(false);
 
   // stored by the backend (it needs them before the page loads)
@@ -194,6 +209,11 @@ export function Options() {
             disabled={!tm || !!portable || (elevated === false && !tm.ours)}
             onChange={(v) => void toggleTaskmgr(v)}
           />
+        </Setting>
+        <Setting label={t("opt.taskmgrOpen")} hint={t("opt.taskmgrOpenHint")}>
+          <Button variant="outline" size="sm" onClick={() => void openOriginal()}>
+            {t("opt.taskmgrOpenBtn")}
+          </Button>
         </Setting>
         <Setting label={t("opt.elevate")} hint={t("opt.elevateHint")}>
           <Switch

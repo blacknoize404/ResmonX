@@ -71,7 +71,7 @@ Bandwidth limiting is out of scope — throttling packets requires a kernel-mode
 - **Performance alerts** — a native Windows notification fires when CPU, RAM or disk stays above its threshold for ~15 s, naming the top consuming process. Thresholds are configurable per metric and alerts also work from the tray.
 - **In-app updater** — checks for new releases and installs signed updates in place, preserving pins and settings.
 - **Start with Windows** — optional autostart; when launched at sign-in, ResmonX starts minimized in the tray.
-- **Replace Task Manager** — a switch in Options makes Ctrl+Shift+Esc, Task Manager in the taskbar menu and `taskmgr` open ResmonX on Processes (an Image File Execution Options `Debugger` value, written by the elevated helper; not in portable mode). Turning it off, or uninstalling, brings Windows Task Manager back. If ResmonX ever fails to open, remove it by hand from an admin terminal:
+- **Replace Task Manager** — a switch in Options makes Ctrl+Shift+Esc, Task Manager in the taskbar menu and `taskmgr` open ResmonX on Processes (an Image File Execution Options `Debugger` value, written by the elevated helper; not in portable mode). Turning it off, or uninstalling, brings Windows Task Manager back, or the tool that replaced it before (ResmonX asks before taking its place). **Open** next to the switch starts Windows Task Manager even while it is replaced. If ResmonX ever fails to open, remove it by hand from an admin terminal:
   ```
   reg delete "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe" /v Debugger /f
   ```

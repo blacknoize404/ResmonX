@@ -540,11 +540,24 @@ pub fn taskmgr_status() -> crate::monitor::taskmgr::TaskmgrStatus {
 }
 
 #[tauri::command]
-pub async fn set_taskmgr(app: AppHandle, on: bool) -> Result<(), String> {
+pub async fn set_taskmgr(app: AppHandle, on: bool, replace: bool) -> Result<(), String> {
     run(app, move |backend| match backend {
         Backend::Local(_) if !ipc::is_elevated() => Err("admin".to_string()),
-        Backend::Local(_) => crate::monitor::taskmgr::set(on),
-        Backend::Remote(c) => c.set_taskmgr(on),
+        Backend::Local(_) => crate::monitor::taskmgr::set(on, replace),
+        Backend::Remote(c) => c.set_taskmgr(on, replace),
+    })
+    .await?
+}
+
+// Windows' own Task Manager even while ResmonX replaces it. Task Manager asks
+// for admin rights, so it starts from the helper (or an elevated window); an
+// unelevated window without a replacement just runs it and lets UAC ask.
+#[tauri::command]
+pub async fn open_windows_taskmgr(app: AppHandle) -> Result<(), String> {
+    run(app, move |backend| match backend {
+        Backend::Local(_) if !ipc::is_elevated() => crate::monitor::taskmgr::open_windows_unelevated(),
+        Backend::Local(_) => crate::monitor::taskmgr::open_windows(),
+        Backend::Remote(c) => c.open_windows_taskmgr(),
     })
     .await?
 }

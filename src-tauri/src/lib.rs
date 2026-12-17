@@ -406,6 +406,13 @@ pub fn run() {
     debuglog::init(if helper { "helper" } else { "ui" });
 
     // Helper mode (elevated, no window): serves the monitoring over the pipe.
+    // Uninstaller (hooks.nsh), elevated: undo the Task Manager replacement and exit.
+    if args.iter().any(|a| a == "--restore-taskmgr") {
+        let r = monitor::taskmgr::set(false, false);
+        debuglog::line(format!("--restore-taskmgr: {r:?}"));
+        return;
+    }
+
     if helper {
         if let (Some(pipe), Some(parent)) = (
             arg_value(&args, "--pipe"),
@@ -571,6 +578,7 @@ pub fn run() {
             commands::taskmgr_status,
             snap::set_max_button,
             commands::set_taskmgr,
+            commands::open_windows_taskmgr,
             commands::service_control,
             commands::list_drivers,
             commands::list_devices,

@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode, useEffect } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode, useEffect } from "react";
 import {
   flexRender,
   getCoreRowModel,
@@ -150,6 +150,24 @@ function arrange<T>(rows: Row<T>[], groups?: DataTableProps<T>["groups"]): (Row<
   );
 }
 
+// While held, rows keep the order they had when the hold began; a row that
+// wasn't there yet (a new process, an expanded branch) goes right after the row
+// it follows now. Not held, it just records the current order.
+function holdOrder<T>(rows: Row<T>[], placed: Map<string, number>, hold: boolean): Row<T>[] {
+  if (!hold || !placed.size) {
+    placed.clear();
+    rows.forEach((r, i) => placed.set(r.id, i));
+    return rows;
+  }
+  let prev = -1;
+  const keyed = rows.map((r, i) => {
+    prev = placed.get(r.id) ?? prev + 1e-6;
+    return { r, k: prev, i };
+  });
+  keyed.sort((a, b) => a.k - b.k || a.i - b.i);
+  return keyed.map((x) => x.r);
+}
+
 export function DataTable<T>({
   data,
   columns,
@@ -181,6 +199,9 @@ export function DataTable<T>({
   const { t } = useI18n();
   const { widths, setWidth, resetAll } = useColumnWidths(columnsKey);
   const marquee = useMarquee();
+  // rows keep their places while the pointer is over the table (values still update)
+  const [hover, setHover] = useState(false);
+  const placed = useRef<Map<string, number>>(new Map());
   // a resized column clips its content to the chosen width (see colResize)
   const clip = (id: string, node: ReactNode) =>
     widths[id] ? (
@@ -191,12 +212,19 @@ export function DataTable<T>({
       node
     );
 
+  // "a|b" matches either term; a term of digits alone also matches a PID prefix
   const filtered = useMemo(() => {
-    if (!filter || !query.trim()) return data;
-    const q = query.toLowerCase().trim();
-    return data.filter((r) => filter.fn(r, q));
-  }, [data, query, filter]);
+    const terms = query
+      .toLowerCase()
+      .split("|")
+      .map((q) => q.trim())
+      .filter(Boolean);
+    if (!filter || !terms.length) return data;
+    const pidOf = (r: T) => (rowTarget ? String(rowTarget(r)?.pid ?? "") : "");
+    return data.filter((r) => terms.some((q) => filter.fn(r, q) || (/^\d+$/.test(q) && pidOf(r).startsWith(q))));
+  }, [data, query, filter, rowTarget]);
 
+  const held = hover && sorting.length > 0;
   const treeOn = !!tree && !!getRowId && !query.trim();
   const shaped = useMemo(() => {
     if (!treeOn || !tree || !getRowId) return null;
@@ -283,6 +311,7 @@ export function DataTable<T>({
             <Input
               className="max-w-sm"
               placeholder={filter.placeholder}
+              data-table-filter=""
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -335,7 +364,11 @@ export function DataTable<T>({
                         >
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           {sorted && (
-                            <span className="sort-ind" aria-hidden="true">
+                            <span
+                              className={cn("sort-ind", held && "held")}
+                              aria-hidden="true"
+                              title={held ? t("table.sortHeld") : undefined}
+                            >
                               {sorted === "asc" ? " ▲" : " ▼"}
                             </span>
                           )}
@@ -374,8 +407,15 @@ export function DataTable<T>({
               </tr>
             ))}
           </thead>
-          <tbody onMouseOver={marquee.onMouseOver} onMouseLeave={marquee.onMouseLeave}>
-            {arrange(table.getRowModel().rows, groups && sorting[0]?.id === groups.column ? groups : undefined).map((item) => {
+          <tbody
+            onMouseOver={marquee.onMouseOver}
+            onMouseEnter={() => setHover(true)}
+            onMouseLeave={() => {
+              setHover(false);
+              marquee.onMouseLeave();
+            }}
+          >
+            {arrange(holdOrder(table.getRowModel().rows, placed.current, held), groups && sorting[0]?.id === groups.column ? groups : undefined).map((item) => {
               if (!("original" in item)) {
                 return (
                   <tr key={`group-${item.index}`} className="group-row">

@@ -150,6 +150,9 @@ const OPTIONS_ICON = (
   </svg>
 );
 
+// section order, for Ctrl+1…9 / Ctrl+Tab; Options last
+export const TAB_ORDER: TabId[] = [...TABS.map((t) => t.id), "options"];
+
 export function Sidebar({ active, onSelect }: { active: TabId; onSelect: (t: TabId) => void }) {
   const { t } = useI18n();
   return (

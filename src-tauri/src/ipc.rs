@@ -66,7 +66,8 @@ enum Req {
     SetPriority { pid: u32, class: String },
     StartupSet { id: String, enabled: bool },
     StartupRemove(String),
-    SetTaskmgr(bool),
+    SetTaskmgr { on: bool, replace: bool },
+    OpenWindowsTaskmgr,
     Modules(u32),
     Drivers,
     History(u64),
@@ -320,8 +321,11 @@ impl PipeClient {
     pub fn startup_remove(&self, id: String) -> Result<(), String> {
         self.action(Req::StartupRemove(id))
     }
-    pub fn set_taskmgr(&self, on: bool) -> Result<(), String> {
-        self.action(Req::SetTaskmgr(on))
+    pub fn set_taskmgr(&self, on: bool, replace: bool) -> Result<(), String> {
+        self.action(Req::SetTaskmgr { on, replace })
+    }
+    pub fn open_windows_taskmgr(&self) -> Result<(), String> {
+        self.action(Req::OpenWindowsTaskmgr)
     }
     // Ask the helper to exit so the updater can replace the locked .exe.
     pub fn shutdown(&self) -> Result<(), String> {
@@ -384,7 +388,8 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         }
         Req::Drivers => Resp::Value(serde_json::to_value(crate::monitor::drivers::list()).map_err(|e| e.to_string())),
         Req::StartupRemove(id) => Resp::Action(crate::monitor::startup::remove(&id)),
-        Req::SetTaskmgr(on) => Resp::Action(crate::monitor::taskmgr::set(on)),
+        Req::SetTaskmgr { on, replace } => Resp::Action(crate::monitor::taskmgr::set(on, replace)),
+        Req::OpenWindowsTaskmgr => Resp::Action(crate::monitor::taskmgr::open_windows()),
         Req::GetPriority(pid) => Resp::Value(control::get_priority(pid).map(Value::from)),
         Req::SetPriority { pid, class } => {
             Resp::Value(control::set_priority(pid, &class).map(Value::from))

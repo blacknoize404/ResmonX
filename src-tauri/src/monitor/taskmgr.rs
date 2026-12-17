@@ -2,16 +2,19 @@
 //! taskmgr.exe makes Windows run ResmonX instead (Ctrl+Shift+Esc, the taskbar
 //! menu, `taskmgr`). Windows appends the taskmgr path and its arguments, which
 //! `parse_launch` ignores. Reading needs no rights; writing HKLM goes through
-//! the elevated helper. The NSIS uninstaller removes the value (hooks.nsh).
+//! the elevated helper. Another tool's value is only replaced when the user
+//! confirms, and is kept in `ResmonXPrevious` so turning off (or uninstalling,
+//! hooks.nsh → `--restore-taskmgr`) puts it back.
 
 use serde::Serialize;
 use windows::core::PCWSTR;
-use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+use windows::Win32::Foundation::{CloseHandle, ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
     RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ,
     RRF_SUBKEY_WOW6464KEY,
 };
 
+const PREVIOUS: &str = "ResmonXPrevious";
 const KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe";
 
 #[derive(Serialize)]
@@ -27,7 +30,11 @@ fn wide(s: &str) -> Vec<u16> {
 }
 
 fn debugger() -> Option<String> {
-    let (k, v) = (wide(KEY), wide("Debugger"));
+    read("Debugger")
+}
+
+fn read(name: &str) -> Option<String> {
+    let (k, v) = (wide(KEY), wide(name));
     let mut buf = vec![0u16; 1024];
     let mut len = (buf.len() * 2) as u32;
     let r = unsafe {
@@ -74,7 +81,11 @@ pub fn status() -> TaskmgrStatus {
 
 fn write(exe: &str) -> Result<(), String> {
     // straight to Processes when Windows opens us in Task Manager's place
-    let (k, v, data) = (wide(KEY), wide("Debugger"), wide(&format!("\"{exe}\" --tab processes")));
+    set_value("Debugger", &format!("\"{exe}\" --tab processes"))
+}
+
+fn set_value(name: &str, value: &str) -> Result<(), String> {
+    let (k, v, data) = (wide(KEY), wide(name), wide(value));
     let r = unsafe {
         RegSetKeyValueW(
             HKEY_LOCAL_MACHINE,
@@ -91,22 +102,97 @@ fn write(exe: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// On: this .exe replaces Task Manager (overwrites another tool's value).
-/// Off: removes the value only if it is ours, so another tool keeps its own.
-pub fn set(on: bool) -> Result<(), String> {
+fn delete_value(name: &str) -> WIN32_ERROR {
+    let (k, v) = (wide(KEY), wide(name));
+    unsafe { RegDeleteKeyValueW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr())) }
+}
+
+/// On: this .exe replaces Task Manager. Another tool's value is refused with
+/// Err("other") unless `replace`, and then saved to put back later.
+/// Off: only undoes our own value, restoring the saved one if any.
+pub fn set(on: bool, replace: bool) -> Result<(), String> {
     let exe = own_exe().ok_or("no se encontró la ruta de ResmonX")?;
+    let st = status();
     if on {
+        if let Some(other) = st.other.filter(|c| !stale_resmonx(c)) {
+            if !replace {
+                return Err("other".into());
+            }
+            set_value(PREVIOUS, &other)?;
+        }
         return write(&exe);
     }
-    if !status().ours {
+    if !st.ours {
         return Ok(());
     }
-    let (k, v) = (wide(KEY), wide("Debugger"));
-    let r = unsafe { RegDeleteKeyValueW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), PCWSTR(v.as_ptr())) };
+    if let Some(prev) = read(PREVIOUS) {
+        set_value("Debugger", &prev)?;
+        let _ = delete_value(PREVIOUS);
+        return Ok(());
+    }
+    let r = delete_value("Debugger");
     if r != ERROR_SUCCESS && r != ERROR_FILE_NOT_FOUND {
         return Err(format!("no se pudo borrar el valor del Registro ({})", r.0));
     }
     Ok(())
+}
+
+fn system_taskmgr() -> String {
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
+    format!(r"{root}\System32\Taskmgr.exe")
+}
+
+/// Windows' own Task Manager, past any IFEO Debugger: Windows skips that value
+/// for a process started under a debugger, so start it as one and detach at
+/// once. Task Manager wants admin rights, so this runs elevated (helper).
+pub fn open_windows() -> Result<(), String> {
+    use windows::core::PWSTR;
+    use windows::Win32::System::Diagnostics::Debug::{DebugActiveProcessStop, DebugSetProcessKillOnExit};
+    use windows::Win32::System::Threading::{
+        CreateProcessW, DEBUG_ONLY_THIS_PROCESS, PROCESS_INFORMATION, STARTUPINFOW,
+    };
+    let exe = system_taskmgr();
+    let mut cmd = wide(&format!("\"{exe}\""));
+    let exe_w = wide(&exe);
+    let si = STARTUPINFOW { cb: std::mem::size_of::<STARTUPINFOW>() as u32, ..Default::default() };
+    let mut pi = PROCESS_INFORMATION::default();
+    unsafe {
+        CreateProcessW(
+            PCWSTR(exe_w.as_ptr()),
+            Some(PWSTR(cmd.as_mut_ptr())),
+            None,
+            None,
+            false,
+            DEBUG_ONLY_THIS_PROCESS,
+            None,
+            None,
+            &si,
+            &mut pi,
+        )
+        .map_err(|e| e.message().to_string())?;
+        // detaching (same thread that created it) lets it run on its own
+        let _ = DebugSetProcessKillOnExit(false);
+        let r = DebugActiveProcessStop(pi.dwProcessId);
+        let _ = CloseHandle(pi.hThread);
+        let _ = CloseHandle(pi.hProcess);
+        r.map_err(|e| e.message().to_string())
+    }
+}
+
+/// From the unelevated window: with no replacement in place, run it normally
+/// (UAC asks as usual); with one, starting it past the Debugger needs the helper.
+pub fn open_windows_unelevated() -> Result<(), String> {
+    if debugger().is_some() {
+        return Err("admin".into());
+    }
+    crate::commands::shell_run(&system_taskmgr(), false)
+}
+
+/// A value left by a resmonx.exe that no longer exists (moved or reinstalled).
+fn stale_resmonx(cmd: &str) -> bool {
+    let path = exe_of(cmd);
+    let p = std::path::Path::new(&path);
+    p.file_name().is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("resmonx.exe")) && !p.exists()
 }
 
 /// Elevated start: if the value points at a resmonx.exe that no longer exists
@@ -117,11 +203,9 @@ pub fn repair() {
         return;
     }
     let Some(cmd) = debugger() else { return };
-    let path = exe_of(&cmd);
-    let is_resmonx = std::path::Path::new(&path)
-        .file_name()
-        .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case("resmonx.exe"));
-    if is_resmonx && !std::path::Path::new(&path).exists() {
+    if stale_resmonx(&cmd) {
+        let path = exe_of(&cmd);
+        // our own stale value: rewriting it keeps any saved ResmonXPrevious
         if let Some(exe) = own_exe() {
             let r = write(&exe);
             crate::debuglog::line(format!("taskmgr replacement pointed at missing {path}; repaired: {r:?}"));
