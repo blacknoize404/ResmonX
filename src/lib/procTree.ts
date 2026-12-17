@@ -27,15 +27,32 @@ export function colMax<T extends TreeNode>(rows: T[], key: (r: T) => number, tre
   return Math.max(1, ...totals.values());
 }
 
-// DataTable groups for process tables: apps first, then background processes.
-// Only applied while the table is sorted by name.
+// Task Manager's "Windows processes": the kernel's own pseudo-processes and the
+// core system programs, by name. Those programs also have to live in the
+// Windows folder (or hide their path from us, as protected ones do), so a
+// look-alike svchost.exe elsewhere stays a background process.
+const KERNEL = new Set(["system", "system idle process", "registry", "memory compression", "secure system"]);
+const SYSTEM_EXES = new Set([
+  "smss.exe", "csrss.exe", "wininit.exe", "winlogon.exe", "services.exe", "lsass.exe",
+  "lsaiso.exe", "svchost.exe", "fontdrvhost.exe", "dwm.exe", "conhost.exe", "explorer.exe",
+  "spoolsv.exe", "sihost.exe", "taskhostw.exe", "ctfmon.exe",
+]);
+const WINDIR = /^[a-z]:\\windows\\/i;
+export function isWindowsProcess(r: Pick<ProcessSnapshot, "name" | "exe">): boolean {
+  const name = r.name.toLowerCase();
+  if (KERNEL.has(name)) return true;
+  return SYSTEM_EXES.has(name) && (r.exe === "" || WINDIR.test(r.exe));
+}
+
+// DataTable groups for process tables: apps, background processes, then
+// Windows processes, like Task Manager. Only applied while sorted by name.
 export function useProcGroups() {
   const { t } = useI18n();
   return useMemo(
     () => ({
       column: "name",
-      of: (r: Pick<ProcessSnapshot, "app">) => (r.app ? 0 : 1),
-      labels: [t("proc.apps"), t("proc.background")],
+      of: (r: Pick<ProcessSnapshot, "app" | "name" | "exe">) => (r.app ? 0 : isWindowsProcess(r) ? 2 : 1),
+      labels: [t("proc.apps"), t("proc.background"), t("proc.windows")],
     }),
     [t],
   );

@@ -9,7 +9,8 @@ use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, GetClassNameW, GetWindow, GetWindowLongW,
     GetWindowTextLengthW, GetWindowThreadProcessId, IsHungAppWindow, IsIconic, IsWindowVisible,
-    SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
+    IsZoomed, PostMessageW, SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_MAXIMIZE,
+    SW_MINIMIZE, SW_RESTORE, WM_CLOSE, WS_EX_TOOLWINDOW,
 };
 
 // shell surfaces that are always visible but aren't apps (desktop, taskbar)
@@ -109,6 +110,46 @@ pub fn app_windows() -> HashMap<u32, AppWindow> {
         let _ = EnumWindows(Some(collect), LPARAM(&mut apps as *mut _ as isize));
     }
     apps
+}
+
+/// The main window's state, for the Window submenu: "min", "max" or "normal".
+pub fn window_state(pid: u32) -> Option<&'static str> {
+    let w = app_windows().get(&pid).copied()?;
+    let hwnd = HWND(w.hwnd as *mut _);
+    Some(unsafe {
+        if IsIconic(hwnd).as_bool() {
+            "min"
+        } else if IsZoomed(hwnd).as_bool() {
+            "max"
+        } else {
+            "normal"
+        }
+    })
+}
+
+/// Window submenu: restore, minimize, maximize or close (WM_CLOSE, so the app
+/// can still ask to save). Windows ignores these from our unelevated window
+/// when the app runs as administrator.
+pub fn window_action(pid: u32, action: &str) -> Result<(), String> {
+    let w = app_windows().get(&pid).copied().ok_or("el proceso no tiene ventana")?;
+    let hwnd = HWND(w.hwnd as *mut _);
+    unsafe {
+        match action {
+            "restore" => {
+                let _ = ShowWindow(hwnd, SW_RESTORE);
+            }
+            "minimize" => {
+                let _ = ShowWindow(hwnd, SW_MINIMIZE);
+            }
+            "maximize" => {
+                let _ = ShowWindow(hwnd, SW_MAXIMIZE);
+            }
+            "close" => PostMessageW(Some(hwnd), WM_CLOSE, Default::default(), Default::default())
+                .map_err(|e| e.message().to_string())?,
+            _ => return Err(format!("acción desconocida: {action}")),
+        }
+    }
+    Ok(())
 }
 
 /// Bring a process's main window to the front ("Switch to"), restoring it if

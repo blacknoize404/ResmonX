@@ -423,6 +423,17 @@ pub fn switch_to_window(pid: u32) -> Result<(), String> {
     crate::monitor::appwin::activate(pid)
 }
 
+// Window submenu, also from the window process: "min" / "max" / "normal", or none
+#[tauri::command]
+pub fn window_state(pid: u32) -> Option<&'static str> {
+    crate::monitor::appwin::window_state(pid)
+}
+
+#[tauri::command]
+pub fn window_action(pid: u32, action: String) -> Result<(), String> {
+    crate::monitor::appwin::window_action(pid, &action)
+}
+
 /// Split a Run-dialog style line into program and arguments: a quoted program,
 /// a whole line that is an existing path (spaces and all), an unquoted path up
 /// to ".exe" (uninstall strings often carry spaces without quotes), or the

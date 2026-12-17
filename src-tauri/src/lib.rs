@@ -578,6 +578,8 @@ pub fn run() {
             commands::taskmgr_status,
             snap::set_max_button,
             commands::set_taskmgr,
+            commands::window_state,
+            commands::window_action,
             commands::open_windows_taskmgr,
             commands::service_control,
             commands::list_drivers,

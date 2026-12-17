@@ -54,6 +54,11 @@ export const getPriority = (pid: number) => invoke<Priority>("get_priority", { p
 export const setPriority = (pid: number, cls: Priority) =>
   invoke<Priority>("set_priority", { pid, class: cls });
 export const switchToWindow = (pid: number) => invoke("switch_to_window", { pid });
+// Window submenu: the app window's state and restore / minimize / maximize / close
+export type WindowState = "min" | "max" | "normal";
+export const windowState = (pid: number) => invoke<WindowState | null>("window_state", { pid });
+export const windowAction = (pid: number, action: "restore" | "minimize" | "maximize" | "close") =>
+  invoke<void>("window_action", { pid, action });
 export const runTask = (command: string, admin: boolean) => invoke("run_task", { command, admin });
 // System section export: the page printed to a PDF, or image bytes (base64)
 export const exportPdf = (path: string) => invoke("export_pdf", { path });

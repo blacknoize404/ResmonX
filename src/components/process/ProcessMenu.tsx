@@ -29,6 +29,9 @@ import {
   setPriority,
   suspendProcess,
   switchToWindow,
+  windowAction,
+  windowState,
+  type WindowState,
   writeText,
   type Priority,
 } from "@/lib/tauri";
@@ -98,6 +101,9 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const [subPos, setSubPos] = useState({ left: 0, top: 0 });
   const [prio, setPrio] = useState<Priority | null>(null);
+  // which flyout is open (Priority or Window) and the window's current state
+  const [subKind, setSubKind] = useState<"prio" | "win">("prio");
+  const [winState, setWinState] = useState<WindowState | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
 
@@ -143,15 +149,20 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
     const el = subRef.current;
     if (!anchor || !el) return;
     setSubPos(fitFlyout(anchor, el));
-  }, [anchor, prio]);
+  }, [anchor, prio, subKind, winState]);
 
   // read the current class only when the flyout opens (one call, not per row)
   const target = menu.target;
   const many = menu.many;
   useEffect(() => {
     if (!anchor || !target || many.length) return;
-    void getPriority(target.pid).then(setPrio, () => setPrio(null));
-  }, [anchor, target, many]);
+    if (subKind === "prio") void getPriority(target.pid).then(setPrio, () => setPrio(null));
+    else {
+      const w = target.windowPid ?? lookupProcess(target.pid)?.window_pid;
+      setWinState(null);
+      if (w) void windowState(w).then(setWinState, () => setWinState(null));
+    }
+  }, [anchor, target, many, subKind]);
 
   // One action over several processes: every call runs, then one toast says
   // how many worked and the first error, if any.
@@ -236,6 +247,8 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
         await emit("switch-tab", "services");
       } else if (action === "switch" && p.windowPid) {
         await switchToWindow(p.windowPid);
+      } else if (action.startsWith("win:") && p.windowPid) {
+        await windowAction(p.windowPid, action.slice(4) as "restore" | "minimize" | "maximize" | "close");
       } else if (action.startsWith("prio:")) {
         const cls = action.slice(5) as Priority;
         if (cls === "realtime" && !(await confirm(t("confirm.realtime", { name: p.name })))) return;
@@ -274,8 +287,10 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
     if (action === "details" && tgt) return openDetail(tgt.pid);
     if (tgt) run(action, tgt);
   };
-  const openSub = (e: ReactMouseEvent<HTMLDivElement>) =>
+  const openSub = (kind: "prio" | "win") => (e: ReactMouseEvent<HTMLDivElement>) => {
+    setSubKind(kind);
     setAnchor(e.currentTarget.getBoundingClientRect());
+  };
 
   return (
     <Ctx.Provider value={open}>
@@ -306,7 +321,12 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           {many.some((p) => lookupProcess(p.pid)?.suspended) && (
             <Item onClick={() => act("resume")}>{t("menu.resume")}</Item>
           )}
-          <Item sub active={!!anchor} onMouseEnter={openSub} onClick={openSub}>
+          <Item
+            sub
+            active={!!anchor && subKind === "prio"}
+            onMouseEnter={openSub("prio")}
+            onClick={openSub("prio")}
+          >
             {t("menu.priority")}
           </Item>
           <Separator />
@@ -331,6 +351,14 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           {tgt.windowPid !== undefined && (
             <>
               <Item onClick={() => act("switch")}>{t("menu.switchTo")}</Item>
+              <Item
+                sub
+                active={!!anchor && subKind === "win"}
+                onMouseEnter={openSub("win")}
+                onClick={openSub("win")}
+              >
+                {t("menu.window")}
+              </Item>
               <Separator />
             </>
           )}
@@ -354,7 +382,12 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           ) : (
             <Item onClick={() => act("suspend")}>{t("menu.suspend")}</Item>
           )}
-          <Item sub active={!!anchor} onMouseEnter={openSub} onClick={openSub}>
+          <Item
+            sub
+            active={!!anchor && subKind === "prio"}
+            onMouseEnter={openSub("prio")}
+            onClick={openSub("prio")}
+          >
             {t("menu.priority")}
           </Item>
           <Separator />
@@ -394,7 +427,30 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           <Item onClick={() => act("copy")}>{t("menu.copy")}</Item>
         </div>
       )}
-      {menu.open && tgt && anchor && (
+      {menu.open && tgt && anchor && subKind === "win" && (
+        <div
+          ref={subRef}
+          role="menu"
+          aria-label={t("menu.window")}
+          className={cn(PANEL, "min-w-44")}
+          style={{ left: subPos.left, top: subPos.top }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          <Item disabled={winState === "normal"} onClick={() => act("win:restore")}>
+            {t("menu.winRestore")}
+          </Item>
+          <Item disabled={winState === "min"} onClick={() => act("win:minimize")}>
+            {t("menu.winMinimize")}
+          </Item>
+          <Item disabled={winState === "max"} onClick={() => act("win:maximize")}>
+            {t("menu.winMaximize")}
+          </Item>
+          <Separator />
+          <Item onClick={() => act("win:close")}>{t("menu.winClose")}</Item>
+        </div>
+      )}
+      {menu.open && tgt && anchor && subKind === "prio" && (
         <div
           ref={subRef}
           role="menu"
