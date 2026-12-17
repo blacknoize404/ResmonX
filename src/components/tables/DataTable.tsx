@@ -16,7 +16,7 @@ import { toast } from "sonner";
 import { ChevronDown, ChevronRight, CopyIcon, DownloadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useProcessMenu } from "@/components/process/ProcessMenu";
+import { useKillMany, useProcessMenu } from "@/components/process/ProcessMenu";
 import { openDetail } from "@/lib/detail";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
@@ -196,12 +196,19 @@ export function DataTable<T>({
     takeFilterIntent();
   }, [intent]);
   const openMenu = useProcessMenu();
+  const killMany = useKillMany();
   const { t } = useI18n();
   const { widths, setWidth, resetAll } = useColumnWidths(columnsKey);
   const marquee = useMarquee();
   // rows keep their places while the pointer is over the table (values still update)
   const [hover, setHover] = useState(false);
   const placed = useRef<Map<string, number>>(new Map());
+  // Selected processes, by PID (rows of one process select together). Click
+  // selects one, Ctrl+click toggles, Shift+click takes the range from the last
+  // click; Ctrl+A all shown, Esc none. Only tables whose rows are processes.
+  const [picked, setPicked] = useState<Set<number>>(() => new Set());
+  const lastPick = useRef<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
   // a resized column clips its content to the chosen width (see colResize)
   const clip = (id: string, node: ReactNode) =>
     widths[id] ? (
@@ -303,6 +310,54 @@ export function DataTable<T>({
     }
   };
 
+  // rows as drawn, and the selection limited to what is shown
+  const drawn = arrange(
+    holdOrder(table.getRowModel().rows, placed.current, held),
+    groups && sorting[0]?.id === groups.column ? groups : undefined,
+  );
+  const shownTargets = new Map<number, CtxTarget>();
+  if (rowTarget)
+    for (const item of drawn) {
+      if (!("original" in item)) continue;
+      const tg = rowTarget(item.original);
+      if (tg && !shownTargets.has(tg.pid)) shownTargets.set(tg.pid, tg);
+    }
+  const selection = [...picked].filter((pid) => shownTargets.has(pid));
+  const selectedTargets = selection.map((pid) => shownTargets.get(pid)!);
+
+  const pick = (pid: number, e: { ctrlKey: boolean; shiftKey: boolean; metaKey: boolean }) => {
+    const order = [...shownTargets.keys()];
+    if (e.shiftKey && lastPick.current !== null && order.includes(lastPick.current)) {
+      const [a, b] = [order.indexOf(lastPick.current), order.indexOf(pid)].sort((x, y) => x - y);
+      const range = order.slice(a, b + 1);
+      setPicked(new Set(e.ctrlKey ? [...selection, ...range] : range));
+      return;
+    }
+    lastPick.current = pid;
+    if (e.ctrlKey || e.metaKey) {
+      const next = new Set(selection);
+      if (next.has(pid)) next.delete(pid);
+      else next.add(pid);
+      setPicked(next);
+    } else setPicked(new Set([pid]));
+  };
+  const onTableKey = (e: React.KeyboardEvent) => {
+    if (!rowTarget) return;
+    if (e.ctrlKey && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      setPicked(new Set(shownTargets.keys()));
+    } else if (e.key === "Escape" && selection.length) {
+      e.preventDefault();
+      setPicked(new Set());
+    } else if (e.key === "Enter" && selection.length === 1) {
+      e.preventDefault();
+      openDetail(selection[0]);
+    } else if (e.key === "Delete" && selection.length) {
+      e.preventDefault();
+      killMany(selectedTargets);
+    }
+  };
+
   return (
     <>
       {(filter || columnsKey || exportName) && (
@@ -344,8 +399,13 @@ export function DataTable<T>({
           )}
         </div>
       )}
-      <div className="table-wrap">
-        <table className="rx-table">
+      <div
+        className="table-wrap"
+        ref={wrapRef}
+        tabIndex={rowTarget ? -1 : undefined}
+        onKeyDown={rowTarget ? onTableKey : undefined}
+      >
+        <table className={cn("rx-table", rowTarget && "rows-pick")}>
           <thead>
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
@@ -415,7 +475,7 @@ export function DataTable<T>({
               marquee.onMouseLeave();
             }}
           >
-            {arrange(holdOrder(table.getRowModel().rows, placed.current, held), groups && sorting[0]?.id === groups.column ? groups : undefined).map((item) => {
+            {drawn.map((item) => {
               if (!("original" in item)) {
                 return (
                   <tr key={`group-${item.index}`} className="group-row">
@@ -472,13 +532,46 @@ export function DataTable<T>({
               return (
                 <tr
                   key={row.id}
-                  className={cn((target || onRowMenu) && "cursor-pointer", rowClass?.(row.original))}
+                  className={cn(
+                    (target || onRowMenu) && "cursor-pointer",
+                    target && picked.has(target.pid) && "row-selected",
+                    rowClass?.(row.original),
+                  )}
+                  aria-selected={target ? picked.has(target.pid) : undefined}
+                  onClick={
+                    target
+                      ? (e) => {
+                          // controls inside the row (expand arrow, links) keep their own click
+                          if ((e.target as HTMLElement).closest("button, a, input")) return;
+                          pick(target.pid, e);
+                          wrapRef.current?.focus({ preventScroll: true });
+                        }
+                      : undefined
+                  }
+                  onMouseDown={
+                    target
+                      ? (e) => {
+                          // Shift/Ctrl+click and double-click pick rows, not text
+                          if (e.shiftKey || e.ctrlKey || e.metaKey || e.detail > 1) {
+                            e.preventDefault();
+                            window.getSelection()?.removeAllRanges();
+                          }
+                        }
+                      : undefined
+                  }
                   onDoubleClick={target ? () => openDetail(target.pid) : undefined}
                   onContextMenu={
                     target
                       ? (e) => {
                           e.preventDefault();
-                          openMenu(e, target);
+                          // inside a multi-selection: the menu acts on all of it
+                          if (picked.has(target.pid) && selection.length > 1) {
+                            openMenu(e, target, selectedTargets);
+                          } else {
+                            lastPick.current = target.pid;
+                            setPicked(new Set([target.pid]));
+                            openMenu(e, target);
+                          }
                         }
                       : onRowMenu
                         ? (e) => onRowMenu(row.original, e)

@@ -40,11 +40,18 @@ import { cn } from "@/lib/utils";
 // One shared process menu for the whole app, opened on right-click. This avoids
 // wrapping every table row in its own Radix ContextMenu (hundreds of instances
 // re-rendering each poll tick — the migration's main CPU/RAM regression).
-type OpenFn = (e: ReactMouseEvent | MouseEvent, target: CtxTarget) => void;
+// `many`: a multi-selection the menu acts on as a whole
+type OpenFn = (e: ReactMouseEvent | MouseEvent, target: CtxTarget, many?: CtxTarget[]) => void;
+type KillManyFn = (targets: CtxTarget[]) => void;
 
 const Ctx = createContext<OpenFn>(() => {});
+const KillCtx = createContext<KillManyFn>(() => {});
 export function useProcessMenu() {
   return useContext(Ctx);
+}
+// End several processes after one confirm (Delete in a table, the batch menu)
+export function useKillMany() {
+  return useContext(KillCtx);
 }
 
 interface MenuState {
@@ -52,9 +59,10 @@ interface MenuState {
   x: number;
   y: number;
   target: CtxTarget | null;
+  many: CtxTarget[];
 }
 
-const CLOSED: MenuState = { open: false, x: 0, y: 0, target: null };
+const CLOSED: MenuState = { open: false, x: 0, y: 0, target: null, many: [] };
 
 // highest first, as Task Manager lists them
 const PRIORITIES: { id: Priority; key: MsgKey }[] = [
@@ -93,8 +101,8 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
 
-  const open = useCallback<OpenFn>((e, target) => {
-    setMenu({ open: true, x: e.clientX, y: e.clientY, target });
+  const open = useCallback<OpenFn>((e, target, many) => {
+    setMenu({ open: true, x: e.clientX, y: e.clientY, target, many: many && many.length > 1 ? many : [] });
     setAnchor(null);
     setPrio(null);
   }, []);
@@ -139,10 +147,51 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
 
   // read the current class only when the flyout opens (one call, not per row)
   const target = menu.target;
+  const many = menu.many;
   useEffect(() => {
-    if (!anchor || !target) return;
+    if (!anchor || !target || many.length) return;
     void getPriority(target.pid).then(setPrio, () => setPrio(null));
-  }, [anchor, target]);
+  }, [anchor, target, many]);
+
+  // One action over several processes: every call runs, then one toast says
+  // how many worked and the first error, if any.
+  const runMany = async (list: CtxTarget[], fn: (p: CtxTarget) => Promise<unknown>, done: MsgKey) => {
+    const res = await Promise.allSettled(list.map(fn));
+    const failed = res.filter((x): x is PromiseRejectedResult => x.status === "rejected");
+    const ok = list.length - failed.length;
+    if (ok) toast.success(t(done, { n: ok }));
+    if (failed.length) toast.error(t("toast.batchFailed", { n: failed.length, err: String(failed[0].reason) }));
+  };
+  const killMany = useCallback<KillManyFn>(
+    (list) => {
+      void (async () => {
+        if (list.length === 1) return run("kill", list[0]);
+        const names = [...new Set(list.map((p) => p.name))].slice(0, 6).join(", ");
+        if (!(await confirm(t("confirm.killMany", { n: list.length, names })))) return;
+        await runMany(list, (p) => killProcess(p.pid), "toast.killedMany");
+      })();
+    },
+    // run/runMany only read t and confirm
+    [confirm, t],
+  );
+  const actMany = async (action: string) => {
+    close();
+    const list = many;
+    if (action === "kill") return killMany(list);
+    if (action === "suspend")
+      return runMany(list.filter((p) => !lookupProcess(p.pid)?.suspended), (p) => suspendProcess(p.pid), "toast.suspendedMany");
+    if (action === "resume")
+      return runMany(list.filter((p) => lookupProcess(p.pid)?.suspended), (p) => resumeProcess(p.pid), "toast.resumedMany");
+    if (action === "copy") {
+      await writeText(list.map((p) => `${p.name} (PID ${p.pid})`).join("\n"));
+      return toast.success(t("toast.copied"));
+    }
+    if (action.startsWith("prio:")) {
+      const cls = action.slice(5) as Priority;
+      if (cls === "realtime" && !(await confirm(t("confirm.realtimeMany", { n: list.length })))) return;
+      return runMany(list, (p) => setPriority(p.pid, cls), "toast.priorityMany");
+    }
+  };
 
   const run = async (action: string, p: CtxTarget) => {
     try {
@@ -220,6 +269,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
     !!conn && !!remote && conn.protocol === "TCP" && !remote.v6 && !hostOf(conn.local).v6;
 
   const act = (action: string) => {
+    if (many.length) return void actMany(action);
     close();
     if (action === "details" && tgt) return openDetail(tgt.pid);
     if (tgt) run(action, tgt);
@@ -229,8 +279,41 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={open}>
+      <KillCtx.Provider value={killMany}>
       {children}
-      {menu.open && tgt && (
+      {menu.open && tgt && many.length > 0 && (
+        <div
+          ref={ref}
+          role="menu"
+          aria-label={t("menu.selectedN", { n: many.length })}
+          className={PANEL}
+          style={{ left: pos.left, top: pos.top }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+          onMouseOver={(e) => {
+            if (!(e.target as HTMLElement).closest("[data-sub]")) setAnchor(null);
+          }}
+        >
+          <div className="menu-caption">{t("menu.selectedN", { n: many.length })}</div>
+          <Separator />
+          <Item destructive onClick={() => act("kill")}>
+            {t("menu.killN", { n: many.length })}
+          </Item>
+          <Separator />
+          {many.some((p) => !lookupProcess(p.pid)?.suspended) && (
+            <Item onClick={() => act("suspend")}>{t("menu.suspend")}</Item>
+          )}
+          {many.some((p) => lookupProcess(p.pid)?.suspended) && (
+            <Item onClick={() => act("resume")}>{t("menu.resume")}</Item>
+          )}
+          <Item sub active={!!anchor} onMouseEnter={openSub} onClick={openSub}>
+            {t("menu.priority")}
+          </Item>
+          <Separator />
+          <Item onClick={() => act("copy")}>{t("menu.copy")}</Item>
+        </div>
+      )}
+      {menu.open && tgt && many.length === 0 && (
         <div
           ref={ref}
           role="menu"
@@ -332,6 +415,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           ))}
         </div>
       )}
+      </KillCtx.Provider>
     </Ctx.Provider>
   );
 }

@@ -444,6 +444,23 @@
     flex-shrink: 0;
     color: var(--muted-foreground);
   }
+  /* selected rows (click, Ctrl/Shift+click): the accent tint, stronger than hover */
+  .rx-table tbody tr.row-selected td {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+  }
+  .rx-table tbody tr.row-selected td:first-child {
+    box-shadow: inset 3px 0 var(--primary);
+  }
+  /* process tables: clicks pick rows, so their text is not selectable */
+  .rx-table.rows-pick tbody {
+    user-select: none;
+  }
+  /* heading of the multi-selection menu */
+  .menu-caption {
+    padding: 6px 8px 4px;
+    font-size: 12px;
+    color: var(--muted-foreground);
+  }
   .rx-table tbody tr:hover {
     background: color-mix(in srgb, var(--secondary) 78%, var(--primary));
     box-shadow: inset 2px 0 0 var(--primary);
