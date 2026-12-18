@@ -53,6 +53,17 @@ export const getPriority = (pid: number) => invoke<Priority>("get_priority", { p
 // resolves to the class Windows applied (realtime can fall back to high)
 export const setPriority = (pid: number, cls: Priority) =>
   invoke<Priority>("set_priority", { pid, class: cls });
+// I/O and memory priority and efficiency mode (monitor/tuning.rs); "" = unreadable
+export type IoPriority = "verylow" | "low" | "normal";
+export type MemPriority = "verylow" | "low" | "medium" | "below" | "normal";
+export interface Tuning {
+  io: IoPriority | "high" | "";
+  memory: MemPriority | "";
+  eco: boolean;
+}
+export const getTuning = (pid: number) => invoke<Tuning>("get_tuning", { pid });
+export const setTuning = (pid: number, kind: "io" | "memory" | "eco", value: string) =>
+  invoke<void>("set_tuning", { pid, kind, value });
 export const switchToWindow = (pid: number) => invoke("switch_to_window", { pid });
 // Window submenu: the app window's state and restore / minimize / maximize / close
 export type WindowState = "min" | "max" | "normal";

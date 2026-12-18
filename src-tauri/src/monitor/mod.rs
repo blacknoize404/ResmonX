@@ -23,6 +23,7 @@ pub mod stats;
 mod services;
 pub mod programs;
 pub mod taskmgr;
+pub mod tuning;
 pub mod schedtasks;
 pub mod startup;
 mod threads;

@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { toast } from "sonner";
 import { Sidebar, TAB_ORDER } from "@/components/layout/Sidebar";
 import { useShortcuts } from "@/lib/shortcuts";
+import { applyRules } from "@/lib/rules";
 import { Topbar } from "@/components/layout/Topbar";
 import { ConfirmProvider } from "@/components/process/ConfirmProvider";
 import { ProcessMenuProvider } from "@/components/process/ProcessMenu";
@@ -99,6 +100,10 @@ export default function App() {
   const [tab, setTab] = useState<TabId>(() => getSettings().startTab);
   const { snapshot, history } = useSnapshot();
   useShortcuts(TAB_ORDER, tab, setTab);
+  // per-program rules act on processes as they appear
+  useEffect(() => {
+    if (snapshot) applyRules(snapshot.processes);
+  }, [snapshot]);
   const { t, lang } = useI18n();
   const { statusBar } = useSettings();
   // --pid asked for a process; opened once a snapshot shows whether it exists

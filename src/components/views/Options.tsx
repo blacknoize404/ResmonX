@@ -29,6 +29,7 @@ import { useAdmin } from "@/lib/admin";
 import { toast } from "sonner";
 import { HotkeyField } from "@/components/layout/HotkeyField";
 import { useConfirm } from "@/components/process/ConfirmProvider";
+import { RulesEditor } from "./RulesEditor";
 
 // label + explanation on the left, its control on the right
 function Setting({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
@@ -328,6 +329,12 @@ export function Options() {
             ]}
           />
         </Setting>
+      </section>
+
+      <section>
+        <h2 className="opt-group">{t("rules.title")}</h2>
+        <p className="opt-hint opt-group-hint">{t("rules.desc")}</p>
+        <RulesEditor />
       </section>
 
       <section>

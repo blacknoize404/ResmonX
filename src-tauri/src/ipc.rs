@@ -64,6 +64,8 @@ enum Req {
     GetPriority(u32),
     Service { name: String, action: String },
     SetPriority { pid: u32, class: String },
+    GetTuning(u32),
+    SetTuning { pid: u32, kind: String, value: String },
     StartupSet { id: String, enabled: bool },
     StartupRemove(String),
     SetTaskmgr { on: bool, replace: bool },
@@ -297,6 +299,12 @@ impl PipeClient {
     pub fn set_priority(&self, pid: u32, class: String) -> Result<Value, String> {
         self.value(Req::SetPriority { pid, class })
     }
+    pub fn get_tuning(&self, pid: u32) -> Result<Value, String> {
+        self.value(Req::GetTuning(pid))
+    }
+    pub fn set_tuning(&self, pid: u32, kind: String, value: String) -> Result<(), String> {
+        self.action(Req::SetTuning { pid, kind, value })
+    }
     pub fn modules(&self, pid: u32) -> Result<Value, String> {
         self.value(Req::Modules(pid))
     }
@@ -394,6 +402,10 @@ fn handle_req(req: Req, state: &MonitorState) -> Resp {
         Req::SetPriority { pid, class } => {
             Resp::Value(control::set_priority(pid, &class).map(Value::from))
         }
+        Req::GetTuning(pid) => Resp::Value(
+            crate::monitor::tuning::get(pid).and_then(|t| serde_json::to_value(t).map_err(|e| e.to_string())),
+        ),
+        Req::SetTuning { pid, kind, value } => Resp::Action(crate::monitor::tuning::set(pid, &kind, &value)),
         Req::Shutdown => Resp::Action(Ok(())),
     }
 }

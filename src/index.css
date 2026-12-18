@@ -702,6 +702,49 @@
     gap: 10px;
     max-width: 320px;
   }
+  /* Options → Rules */
+  .rules {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .rule-add {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .rule-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px 12px;
+  }
+  .rule-off .rule-fields,
+  .rule-off .rule-exe {
+    opacity: 0.5;
+  }
+  .rule-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .rule-exe {
+    font-family: var(--font-mono);
+    font-size: 13px;
+  }
+  .rule-stats {
+    margin: 0 0 0 auto;
+  }
+  .rule-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 6px;
+  }
+  .rule-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
   .opt-footer {
     display: flex;
     align-items: center;

@@ -279,6 +279,26 @@ pub async fn get_priority(app: AppHandle, pid: u32) -> Result<Value, String> {
     .await?
 }
 
+// I/O priority, memory priority and efficiency mode (monitor/tuning.rs)
+#[tauri::command]
+pub async fn get_tuning(app: AppHandle, pid: u32) -> Result<Value, String> {
+    run(app, move |backend| match backend {
+        Backend::Local(_) => crate::monitor::tuning::get(pid)
+            .and_then(|t| serde_json::to_value(t).map_err(|e| e.to_string())),
+        Backend::Remote(c) => c.get_tuning(pid),
+    })
+    .await?
+}
+
+#[tauri::command]
+pub async fn set_tuning(app: AppHandle, pid: u32, kind: String, value: String) -> Result<(), String> {
+    run(app, move |backend| match backend {
+        Backend::Local(_) => crate::monitor::tuning::set(pid, &kind, &value),
+        Backend::Remote(c) => c.set_tuning(pid, kind, value),
+    })
+    .await?
+}
+
 /// Returns the class Windows applied (realtime can fall back to high).
 #[tauri::command]
 pub async fn set_priority(app: AppHandle, pid: u32, class: String) -> Result<Value, String> {

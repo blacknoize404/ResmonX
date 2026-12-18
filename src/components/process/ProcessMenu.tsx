@@ -14,6 +14,7 @@ import { lookupProcess, lookupServices } from "@/hooks/useSnapshot";
 import { emit } from "@tauri-apps/api/event";
 import { setFilterIntent } from "@/lib/launchIntent";
 import { openDetail } from "@/lib/detail";
+import { addRule } from "@/lib/rules";
 import { useConfirm } from "./ConfirmProvider";
 import { lookup } from "./FileInfo";
 import { Item, PANEL, Separator, fitFlyout, fitMenu } from "./menuParts";
@@ -29,6 +30,9 @@ import {
   setPriority,
   suspendProcess,
   switchToWindow,
+  getTuning,
+  setTuning,
+  type Tuning,
   windowAction,
   windowState,
   type WindowState,
@@ -39,6 +43,8 @@ import type { MsgKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n";
 import type { CtxTarget } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+type SubKind = "prio" | "win" | "io" | "mem";
 
 // One shared process menu for the whole app, opened on right-click. This avoids
 // wrapping every table row in its own Radix ContextMenu (hundreds of instances
@@ -68,6 +74,19 @@ interface MenuState {
 const CLOSED: MenuState = { open: false, x: 0, y: 0, target: null, many: [] };
 
 // highest first, as Task Manager lists them
+const IO_LEVELS: { id: string; key: MsgKey }[] = [
+  { id: "normal", key: "prio.normal" },
+  { id: "low", key: "prio.low" },
+  { id: "verylow", key: "prio.veryLow" },
+];
+const MEM_LEVELS: { id: string; key: MsgKey }[] = [
+  { id: "normal", key: "prio.normal" },
+  { id: "below", key: "prio.below" },
+  { id: "medium", key: "prio.medium" },
+  { id: "low", key: "prio.low" },
+  { id: "verylow", key: "prio.veryLow" },
+];
+
 const PRIORITIES: { id: Priority; key: MsgKey }[] = [
   { id: "realtime", key: "prio.realtime" },
   { id: "high", key: "prio.high" },
@@ -102,12 +121,16 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
   const [subPos, setSubPos] = useState({ left: 0, top: 0 });
   const [prio, setPrio] = useState<Priority | null>(null);
   // which flyout is open (Priority or Window) and the window's current state
-  const [subKind, setSubKind] = useState<"prio" | "win">("prio");
+  const [subKind, setSubKind] = useState<SubKind>("prio");
+  // I/O, memory priority and efficiency mode, read once when the menu opens
+  const [tuning, setTuningState] = useState<Tuning | null>(null);
   const [winState, setWinState] = useState<WindowState | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const subRef = useRef<HTMLDivElement>(null);
 
   const open = useCallback<OpenFn>((e, target, many) => {
+    setTuningState(null);
+    if (!many || many.length < 2) void getTuning(target.pid).then(setTuningState, () => {});
     setMenu({ open: true, x: e.clientX, y: e.clientY, target, many: many && many.length > 1 ? many : [] });
     setAnchor(null);
     setPrio(null);
@@ -247,6 +270,26 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
         await emit("switch-tab", "services");
       } else if (action === "switch" && p.windowPid) {
         await switchToWindow(p.windowPid);
+      } else if (action.startsWith("io:") || action.startsWith("mem:") || action === "eco") {
+        const [kind, value] =
+          action === "eco"
+            ? (["eco", tuning?.eco ? "off" : "on"] as const)
+            : ([action.startsWith("io:") ? "io" : "memory", action.slice(action.indexOf(":") + 1)] as const);
+        await setTuning(p.pid, kind, value);
+        toast.success(
+          kind === "eco"
+            ? t(value === "on" ? "toast.ecoOn" : "toast.ecoOff", { name: p.name })
+            : t("toast.tuned", { name: p.name }),
+        );
+      } else if (action === "add-rule") {
+        // a rule with what the process has now, to edit in Options
+        const priority = await getPriority(p.pid).catch(() => undefined);
+        const io = tuning?.io && tuning.io !== "high" ? tuning.io : undefined;
+        const rule = addRule(p.name, { priority, io, memory: tuning?.memory || undefined, eco: tuning?.eco || undefined });
+        if (rule)
+          toast.success(t("toast.ruleAdded", { exe: rule.exe }), {
+            action: { label: t("toast.ruleEdit"), onClick: () => void emit("switch-tab", "options") },
+          });
       } else if (action.startsWith("win:") && p.windowPid) {
         await windowAction(p.windowPid, action.slice(4) as "restore" | "minimize" | "maximize" | "close");
       } else if (action.startsWith("prio:")) {
@@ -287,7 +330,7 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
     if (action === "details" && tgt) return openDetail(tgt.pid);
     if (tgt) run(action, tgt);
   };
-  const openSub = (kind: "prio" | "win") => (e: ReactMouseEvent<HTMLDivElement>) => {
+  const openSub = (kind: SubKind) => (e: ReactMouseEvent<HTMLDivElement>) => {
     setSubKind(kind);
     setAnchor(e.currentTarget.getBoundingClientRect());
   };
@@ -390,6 +433,29 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           >
             {t("menu.priority")}
           </Item>
+          <Item
+            sub
+            active={!!anchor && subKind === "io"}
+            onMouseEnter={openSub("io")}
+            onClick={openSub("io")}
+          >
+            {t("menu.ioPriority")}
+          </Item>
+          <Item
+            sub
+            active={!!anchor && subKind === "mem"}
+            onMouseEnter={openSub("mem")}
+            onClick={openSub("mem")}
+          >
+            {t("menu.memPriority")}
+          </Item>
+          <Item onClick={() => act("eco")}>
+            <span className="mr-2 inline-block w-3" aria-hidden="true">
+              {tuning?.eco ? "✓" : ""}
+            </span>
+            {t("menu.eco")}
+          </Item>
+          <Item onClick={() => act("add-rule")}>{t("menu.addRule")}</Item>
           <Separator />
           {conn && (
             <Item
@@ -448,6 +514,30 @@ export function ProcessMenuProvider({ children }: { children: ReactNode }) {
           </Item>
           <Separator />
           <Item onClick={() => act("win:close")}>{t("menu.winClose")}</Item>
+        </div>
+      )}
+      {menu.open && tgt && anchor && (subKind === "io" || subKind === "mem") && (
+        <div
+          ref={subRef}
+          role="menu"
+          aria-label={t(subKind === "io" ? "menu.ioPriority" : "menu.memPriority")}
+          className={cn(PANEL, "min-w-44")}
+          style={{ left: subPos.left, top: subPos.top }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {(subKind === "io" ? IO_LEVELS : MEM_LEVELS).map((l) => {
+            const cur = (subKind === "io" ? tuning?.io : tuning?.memory) === l.id;
+            return (
+              <Item key={l.id} onClick={() => act(`${subKind}:${l.id}`)}>
+                <span className="mr-2 inline-block w-3" aria-hidden="true">
+                  {cur ? "✓" : ""}
+                </span>
+                {cur && <span className="sr-only">{t("prio.current")}</span>}
+                {t(l.key)}
+              </Item>
+            );
+          })}
         </div>
       )}
       {menu.open && tgt && anchor && subKind === "prio" && (
